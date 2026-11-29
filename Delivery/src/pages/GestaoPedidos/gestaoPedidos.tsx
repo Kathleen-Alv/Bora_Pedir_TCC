@@ -1,36 +1,29 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import styles from "./gestaoPedidos.module.css";
-
 import pedidos from "../../assets/gestao_pedidos/delivery-man.png";
 import entrega from "../../assets/gestao_pedidos/delivery-bike.png";
 import pedidosConcluidos from "../../assets/gestao_pedidos/paper-bag.png";
 import duvidas from "../../assets/gestao_pedidos/question-mark.png";
 import cardapio from "../../assets/gestao_pedidos/book.png";
-
 import { Cardapio } from "../PortalGestao/componentes_gestao/Cardapio/cardapio";
 import { PortalGestao } from "../PortalGestao/PortalGestao";
-
 import {
   Sidebar,
   type MenuItemData,
 } from "./componentes/sidebar/sidebar";
-
 import { Header } from "./componentes/header/header";
-
 import {
   ColunaPedidos,
   type Pedido,
   type StatusPedido,
 } from "./componentes/pedidos/pedidos";
-
 import DetalhePedidos, {
   type PedidoDetalhe,
 } from "./componentes/detalhe_pedidos/detalhe_pedidos";
-
 import { PedidosEmEntrega } from "./componentes/pedidos_em_entrega/pedidos_em_entrega";
-
 import { Duvidas } from "./duvidas/duvidas";
+import { useNotificacoesChat } from "./componentes/notificacoes/useNotificacoes";
 
 /* =====================================================
    TIPOS
@@ -51,12 +44,6 @@ type StatusPedidoReal =
 
 /* =====================================================
    DADOS FINANCEIROS
-
-   Comissão total: 23%
-   Operação/plataforma: 15%
-   Entregador: 8%
-   Cartão: 3,2%
-   Pix e dinheiro: 0%
 ===================================================== */
 
 type DadosFinanceiros = {
@@ -93,6 +80,9 @@ type PedidoAPI = {
   valor_total: number | string;
 
   observacao: string | null;
+  motivo_recusa?: string | null;
+  motivo_cancelamento?: string | null;
+  cancelado_por?: string | null;
   criado_em: string;
 
   nome_cliente: string;
@@ -101,8 +91,6 @@ type PedidoAPI = {
 
   nome_comercio: string | null;
   logo_comercio: string | null;
-
-  /* CAMPOS FINANCEIROS VINDOS DO BANCO */
 
   taxa_plataforma_percentual?: number | string | null;
   taxa_plataforma_valor?: number | string | null;
@@ -172,9 +160,6 @@ type PedidoReal = Omit<Pedido, "status"> & {
 
 /* =====================================================
    TIPO ESTENDIDO DO DETALHE
-
-   Os campos adicionais são encaminhados ao componente
-   DetalhePedidos sem alterar os demais dados do pedido.
 ===================================================== */
 
 type PedidoDetalheFinanceiro = PedidoDetalhe & DadosFinanceiros;
@@ -187,6 +172,70 @@ const API_URL = "http://localhost:3000/api/pedidos";
 
 function obterToken(): string | null {
   return localStorage.getItem("token");
+}
+
+/* =====================================================
+   SOM DE ALERTA PARA PEDIDO NOVO (ATÉ 5 MINUTOS)
+===================================================== */
+
+let intervaloCampainhaPedidoId: number | null = null;
+let timeoutCampainha5MinId: number | null = null;
+
+function tocarToqueCampainhaPedido() {
+  try {
+    const AudioCtx =
+      window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const ctx = new AudioCtx();
+    const agora = ctx.currentTime;
+    const notas = [659.25, 880, 1046.5];
+
+    notas.forEach((freq, indice) => {
+      const inicio = agora + indice * 0.16;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, inicio);
+
+      gain.gain.setValueAtTime(0.14, inicio);
+      gain.gain.exponentialRampToValueAtTime(0.001, inicio + 0.35);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(inicio);
+      osc.stop(inicio + 0.35);
+    });
+  } catch {
+    // Bloqueado antes de interação do usuário
+  }
+}
+
+function iniciarCampainhaPedido5Min() {
+  if (intervaloCampainhaPedidoId !== null) return;
+
+  tocarToqueCampainhaPedido();
+
+  intervaloCampainhaPedidoId = window.setInterval(() => {
+    tocarToqueCampainhaPedido();
+  }, 4000);
+
+  timeoutCampainha5MinId = window.setTimeout(() => {
+    pararCampainhaPedido();
+  }, 5 * 60 * 1000);
+}
+
+function pararCampainhaPedido() {
+  if (intervaloCampainhaPedidoId !== null) {
+    window.clearInterval(intervaloCampainhaPedidoId);
+    intervaloCampainhaPedidoId = null;
+  }
+  if (timeoutCampainha5MinId !== null) {
+    window.clearTimeout(timeoutCampainha5MinId);
+    timeoutCampainha5MinId = null;
+  }
 }
 
 /* =====================================================
@@ -235,11 +284,6 @@ function pagamentoComCartao(formaPagamento: string): boolean {
 
 /* =====================================================
    CALCULAR DADOS FINANCEIROS DO PEDIDO
-
-   Valores persistidos no banco têm prioridade.
-   Os cálculos abaixo são utilizados como fallback.
-
-   Não somamos as taxas ao total do cliente.
 ===================================================== */
 
 function calcularDadosFinanceiros(
@@ -345,12 +389,18 @@ function calcularDadosFinanceiros(
 function converterStatus(
   status: string
 ): StatusPedidoReal | null {
-  switch (status) {
+  const statusNormalizado = String(status ?? "")
+    .trim()
+    .toUpperCase();
+
+  switch (statusNormalizado) {
     case "PENDENTE":
+    case "AGUARDANDO_CONFIRMACAO":
       return "novo";
 
     case "ACEITO":
     case "EM_PREPARO":
+    case "PREPARO":
       return "preparo";
 
     case "PRONTO":
@@ -360,11 +410,59 @@ function converterStatus(
       return "entrega";
 
     case "CONCLUIDO":
+    case "ENTREGUE":
       return "entregue";
+
+    case "CANCELADO":
+    case "CANCELADA":
+    case "RECUSADO":
+    case "REJEITADO":
+      return "cancelado";
 
     default:
       return null;
   }
+}
+
+/* =====================================================
+   EXTRAIR DADOS DE CANCELAMENTO
+===================================================== */
+
+function extrairCancelamento(pedido: PedidoAPI): {
+  canceladoPor: "CLIENTE" | "COMERCIO" | null;
+  motivoCancelamento: string | null;
+} {
+  const bruto = String(
+    pedido.motivo_cancelamento ?? pedido.motivo_recusa ?? ""
+  ).trim();
+
+  const autorExplicito = String(pedido.cancelado_por ?? "")
+    .trim()
+    .toUpperCase();
+
+  let canceladoPor: "CLIENTE" | "COMERCIO" | null = null;
+
+  if (
+    autorExplicito === "CLIENTE" ||
+    /^Cancelado pelo CLIENTE:/i.test(bruto)
+  ) {
+    canceladoPor = "CLIENTE";
+  } else if (
+    autorExplicito === "COMERCIO" ||
+    autorExplicito === "COMÉRCIO" ||
+    /^Cancelado pelo COM[ÉE]RCIO:/i.test(bruto)
+  ) {
+    canceladoPor = "COMERCIO";
+  }
+
+  const motivoLimpo = bruto
+    .replace(/^Cancelado pelo (CLIENTE|COM[ÉE]RCIO):\s*/i, "")
+    .trim();
+
+  return {
+    canceladoPor,
+    motivoCancelamento: motivoLimpo || null,
+  };
 }
 
 /* =====================================================
@@ -423,8 +521,22 @@ function converterPedido(
 
   const endereco = pedido.endereco;
   const troco = converterNumero(pedido.troco_para);
-
   const financeiro = calcularDadosFinanceiros(pedido);
+  const { canceladoPor, motivoCancelamento } =
+    extrairCancelamento(pedido);
+
+  const observacaoBase = pedido.observacao?.trim() ?? "";
+  const observacaoComCancelamento =
+    status === "cancelado" && motivoCancelamento
+      ? [
+          observacaoBase,
+          `Cancelamento (${
+            canceladoPor === "CLIENTE" ? "Cliente" : "Comércio"
+          }): ${motivoCancelamento}`,
+        ]
+          .filter(Boolean)
+          .join(" • ")
+      : observacaoBase || undefined;
 
   return {
     id: String(pedido.id),
@@ -444,6 +556,9 @@ function converterPedido(
         ? pedido.codigo_retirada ?? null
         : null,
 
+    motivoCancelamento,
+    canceladoPor,
+
     itens: pedido.itens.map((item) => ({
       quantidade: item.quantidade,
       nome: item.nome,
@@ -459,7 +574,7 @@ function converterPedido(
 
     preparo: 0,
 
-    observacao: pedido.observacao ?? undefined,
+    observacao: observacaoComCancelamento,
 
     pagamento: {
       metodo: formaPagamento,
@@ -552,8 +667,6 @@ function converterParaDetalhe(
 
     tempoPreparo: pedido.preparo,
 
-    /* DADOS FINANCEIROS ENCAMINHADOS AO DETALHE */
-
     taxaPlataformaPercentual:
       pedido.taxaPlataformaPercentual,
 
@@ -588,6 +701,8 @@ function converterParaDetalhe(
 ===================================================== */
 
 export function GestaoPedidos() {
+  const navigate = useNavigate();
+
   const [paginaAtiva, setPaginaAtiva] =
     useState<Pagina>("pedidos");
 
@@ -600,6 +715,52 @@ export function GestaoPedidos() {
   const [nomeLoja, setNomeLoja] =
     useState("Gestão do Comércio");
 
+  const [logoLoja, setLogoLoja] =
+    useState<string | null>(null);
+
+  const idsPedidosNovosConhecidosRef = useRef<Set<string> | null>(null);
+
+  /* =====================================================
+     1. NOTIFICAÇÕES DE DÚVIDAS (SOM CURTO 5s)
+  ===================================================== */
+
+  const {
+    totalNotificacoes: totalDuvidasChamados,
+    marcarComoVisualizado: marcarDuvidasVisualizadas,
+    atualizarAgora: atualizarDuvidasAgora,
+  } = useNotificacoesChat({
+    papel: "COMERCIO",
+    tipo: "DUVIDA",
+    telaAtiva: paginaAtiva === "duvidas",
+    tocarSom: true,
+  });
+
+  /* =====================================================
+     2. NOTIFICAÇÕES DE CHAT DENTRO DE PEDIDOS (SOM CURTO 5s)
+     Fonte única para Sidebar, Header e Cards da ColunaPedidos
+  ===================================================== */
+
+  const {
+    idsPedidosComNovaMensagem,
+    marcarComoVisualizado: marcarChatPedidoVisualizado,
+    atualizarAgora: atualizarChatsPedidosAgora,
+  } = useNotificacoesChat({
+    papel: "COMERCIO",
+    tipo: "PEDIDO",
+    telaAtiva: false,
+    tocarSom: true,
+  });
+
+  /* =====================================================
+     ENCERRAR SESSÃO E VOLTAR PARA /
+  ===================================================== */
+
+  const encerrarSessao = useCallback(() => {
+    pararCampainhaPedido();
+    localStorage.removeItem("token");
+    navigate("/", { replace: true });
+  }, [navigate]);
+
   /* =====================================================
      BUSCAR PEDIDOS NA API
   ===================================================== */
@@ -608,7 +769,7 @@ export function GestaoPedidos() {
     const token = obterToken();
 
     if (!token) {
-      console.error("Token de autenticação não encontrado.");
+      encerrarSessao();
       return;
     }
 
@@ -620,6 +781,11 @@ export function GestaoPedidos() {
           Accept: "application/json",
         },
       });
+
+      if (resposta.status === 401 || resposta.status === 403) {
+        encerrarSessao();
+        return;
+      }
 
       const contentType =
         resposta.headers.get("content-type") ?? "";
@@ -650,11 +816,41 @@ export function GestaoPedidos() {
 
       setPedidosLista(pedidosConvertidos);
 
+      /* CONTROLE DO SOM DE PEDIDO NOVO (ATÉ 5 MINUTOS) */
+      const pedidosNovosAtuais = pedidosConvertidos.filter(
+        (pedido) => pedido.status === "novo"
+      );
+
+      if (pedidosNovosAtuais.length === 0) {
+        pararCampainhaPedido();
+        idsPedidosNovosConhecidosRef.current = new Set();
+      } else {
+        const idsAtuais = new Set(
+          pedidosNovosAtuais.map((pedido) => pedido.id)
+        );
+
+        const houveNovoPedido =
+          idsPedidosNovosConhecidosRef.current === null ||
+          pedidosNovosAtuais.some(
+            (pedido) => !idsPedidosNovosConhecidosRef.current!.has(pedido.id)
+          );
+
+        if (houveNovoPedido) {
+          iniciarCampainhaPedido5Min();
+        }
+
+        idsPedidosNovosConhecidosRef.current = idsAtuais;
+      }
+
       if (dados.pedidos?.length > 0) {
         const primeiroPedido = dados.pedidos[0];
 
         if (primeiroPedido.nome_comercio) {
           setNomeLoja(primeiroPedido.nome_comercio);
+        }
+
+        if (primeiroPedido.logo_comercio) {
+          setLogoLoja(primeiroPedido.logo_comercio);
         }
       }
 
@@ -673,14 +869,21 @@ export function GestaoPedidos() {
     } catch (error) {
       console.error("Erro ao buscar pedidos:", error);
     }
-  }, []);
+  }, [encerrarSessao]);
 
   /* =====================================================
-     CARREGAMENTO E ATUALIZAÇÃO AUTOMÁTICA
+     PROTEÇÃO DE ROTA E ATUALIZAÇÃO AUTOMÁTICA
   ===================================================== */
 
   useEffect(() => {
+    if (!obterToken()) {
+      encerrarSessao();
+      return;
+    }
+
     buscarPedidos();
+    atualizarDuvidasAgora();
+    atualizarChatsPedidosAgora();
 
     const intervalo = window.setInterval(() => {
       buscarPedidos();
@@ -688,18 +891,46 @@ export function GestaoPedidos() {
 
     return () => {
       window.clearInterval(intervalo);
+      pararCampainhaPedido();
     };
-  }, [buscarPedidos]);
+  }, [
+    buscarPedidos,
+    atualizarDuvidasAgora,
+    atualizarChatsPedidosAgora,
+    encerrarSessao,
+  ]);
 
   /* =====================================================
-     MENU LATERAL
+     EVITAR RENDERIZAR TELA SEM TOKEN
+  ===================================================== */
+
+  if (!obterToken()) {
+    return null;
+  }
+
+  /* =====================================================
+     CONTAGEM REAL NA SIDEBAR: PEDIDOS NOVOS + CHATS DE PEDIDOS
+  ===================================================== */
+
+  const novosPedidosCount = pedidosLista.filter(
+    (pedido) => pedido.status === "novo"
+  ).length;
+
+  const badgePedidosSidebar =
+    novosPedidosCount + idsPedidosComNovaMensagem.length;
+
+  /* =====================================================
+     MENU LATERAL COM CONTADORES REAIS: Pedidos (3) / Dúvidas (1)
   ===================================================== */
 
   const menus: MenuItemData[] = [
     {
       id: "pedidos",
       imagem: pedidos,
-      nome: "Pedidos",
+      nome:
+        badgePedidosSidebar > 0
+          ? `Pedidos (${badgePedidosSidebar})`
+          : "Pedidos",
       alt: "Pedidos",
     },
     {
@@ -723,7 +954,10 @@ export function GestaoPedidos() {
     {
       id: "duvidas",
       imagem: duvidas,
-      nome: "Dúvidas",
+      nome:
+        totalDuvidasChamados > 0
+          ? `Dúvidas (${totalDuvidasChamados})`
+          : "Dúvidas",
       alt: "Dúvidas",
     },
   ];
@@ -738,7 +972,6 @@ export function GestaoPedidos() {
     pedidosConcluidos: "Pedidos concluídos",
     cardapio: "Cardápio",
     duvidas: "Dúvidas",
-    
     portalGestao: "Portal Do Comerciante",
   };
 
@@ -753,7 +986,7 @@ export function GestaoPedidos() {
     const token = obterToken();
 
     if (!token) {
-      alert("Sua sessão expirou. Entre novamente.");
+      encerrarSessao();
       return false;
     }
 
@@ -769,6 +1002,11 @@ export function GestaoPedidos() {
           status: statusBanco,
         }),
       });
+
+      if (resposta.status === 401 || resposta.status === 403) {
+        encerrarSessao();
+        return false;
+      }
 
       const contentType =
         resposta.headers.get("content-type") ?? "";
@@ -803,7 +1041,7 @@ export function GestaoPedidos() {
 
   /* =====================================================
      ALTERAR STATUS
-===================================================== */
+  ===================================================== */
 
   const alterarStatus = async (
     id: string,
@@ -813,6 +1051,7 @@ export function GestaoPedidos() {
       novo: "PENDENTE",
       preparo: "ACEITO",
       pronto: "PRONTO",
+      cancelado: "CANCELADO",
     };
 
     const sucesso = await enviarStatus(
@@ -827,7 +1066,7 @@ export function GestaoPedidos() {
 
   /* =====================================================
      RECUSAR PEDIDO
-===================================================== */
+  ===================================================== */
 
   const recusarPedido = async (id: string) => {
     const sucesso = await enviarStatus(id, "RECUSADO");
@@ -839,18 +1078,19 @@ export function GestaoPedidos() {
 
   /* =====================================================
      FILTRAR PEDIDOS DA PÁGINA PRINCIPAL
-===================================================== */
+  ===================================================== */
 
   const pedidosOperacionais: Pedido[] = pedidosLista.filter(
     (pedido): pedido is PedidoReal & { status: StatusPedido } =>
       pedido.status === "novo" ||
       pedido.status === "preparo" ||
-      pedido.status === "pronto"
+      pedido.status === "pronto" ||
+      pedido.status === "cancelado"
   );
 
   /* =====================================================
      FILTRAR PEDIDOS EM ENTREGA
-===================================================== */
+  ===================================================== */
 
   const pedidosEmEntrega = pedidosLista.filter(
     (pedido) => pedido.status === "entrega"
@@ -858,23 +1098,15 @@ export function GestaoPedidos() {
 
   /* =====================================================
      FILTRAR PEDIDOS CONCLUÍDOS
-===================================================== */
+  ===================================================== */
 
   const pedidosConcluidosLista = pedidosLista.filter(
     (pedido) => pedido.status === "entregue"
   );
 
   /* =====================================================
-     CONTAGEM DE PEDIDOS NOVOS
-===================================================== */
-
-  const novosPedidosCount = pedidosLista.filter(
-    (pedido) => pedido.status === "novo"
-  ).length;
-
-  /* =====================================================
      RESUMO DOS PEDIDOS
-===================================================== */
+  ===================================================== */
 
   const resumo = {
     novos: pedidosLista.filter(
@@ -892,7 +1124,7 @@ export function GestaoPedidos() {
 
   /* =====================================================
      PEDIDO SELECIONADO
-===================================================== */
+  ===================================================== */
 
   const selecionado = pedidosLista.find(
     (pedido) => pedido.id === pedidoSelecionado
@@ -905,7 +1137,7 @@ export function GestaoPedidos() {
 
   /* =====================================================
      RENDERIZAR PÁGINA DE PEDIDOS EM ENTREGA
-===================================================== */
+  ===================================================== */
 
   const renderPaginaEntrega = () => (
     <div className={styles.areaPedidos}>
@@ -923,13 +1155,18 @@ export function GestaoPedidos() {
         }
         resumo={resumo}
         onFechar={() => setPedidoSelecionado(null)}
+        onNotificacaoChatPedido={(temNova) => {
+          if (!temNova && selecionado) {
+            marcarChatPedidoVisualizado(Number(selecionado.id));
+          }
+        }}
       />
     </div>
   );
 
   /* =====================================================
      RENDERIZAR LISTA DE PEDIDOS CONCLUÍDOS
-===================================================== */
+  ===================================================== */
 
   const renderPaginaConcluidos = () => (
     <div className={styles.areaPedidos}>
@@ -952,7 +1189,6 @@ export function GestaoPedidos() {
           >
             Pedidos concluídos
           </h2>
-
           <p
             style={{
               margin: "5px 0 0",
@@ -963,7 +1199,6 @@ export function GestaoPedidos() {
             Consulte os pedidos que já foram entregues.
           </p>
         </div>
-
         {pedidosConcluidosLista.length === 0 ? (
           <div
             style={{
@@ -983,7 +1218,6 @@ export function GestaoPedidos() {
             >
               Nenhum pedido concluído
             </strong>
-
             <span
               style={{
                 display: "block",
@@ -1017,7 +1251,6 @@ export function GestaoPedidos() {
               <strong style={{ color: "#222" }}>
                 #{pedido.id.padStart(5, "0")}
               </strong>
-
               <p
                 style={{
                   margin: "8px 0",
@@ -1027,7 +1260,6 @@ export function GestaoPedidos() {
               >
                 {pedido.cliente}
               </p>
-
               <strong
                 style={{
                   color: "#267a4c",
@@ -1040,7 +1272,6 @@ export function GestaoPedidos() {
           ))
         )}
       </section>
-
       <DetalhePedidos
         pedido={
           selecionado?.status === "entregue"
@@ -1049,33 +1280,36 @@ export function GestaoPedidos() {
         }
         resumo={resumo}
         onFechar={() => setPedidoSelecionado(null)}
+        onNotificacaoChatPedido={(temNova) => {
+          if (!temNova && selecionado) {
+            marcarChatPedidoVisualizado(Number(selecionado.id));
+          }
+        }}
       />
     </div>
   );
 
   /* =====================================================
      RENDERIZAR CONTEÚDO DA PÁGINA
-===================================================== */
+  ===================================================== */
 
   const renderPedidos = () => {
     if (paginaAtiva === "cardapio") {
       return <Cardapio />;
     }
-
     if (paginaAtiva === "portalGestao") {
       return <PortalGestao />;
     }
-
     if (paginaAtiva === "duvidas") {
-      return <Duvidas />;
+      return (
+        <Duvidas
+          onConversasAtualizadas={atualizarDuvidasAgora}
+        />
+      );
     }
-
-   
-
     if (paginaAtiva === "entrega") {
       return renderPaginaEntrega();
     }
-
     if (paginaAtiva === "pedidosConcluidos") {
       return renderPaginaConcluidos();
     }
@@ -1085,6 +1319,10 @@ export function GestaoPedidos() {
         <ColunaPedidos
           pedidos={pedidosOperacionais}
           pedidoSelecionadoId={pedidoSelecionado}
+          idsPedidosComChat={idsPedidosComNovaMensagem}
+          onMarcarChatPedidoVisto={(id) =>
+            marcarChatPedidoVisualizado(Number(id))
+          }
           onSelecionarPedido={(id) =>
             setPedidoSelecionado(id)
           }
@@ -1095,16 +1333,20 @@ export function GestaoPedidos() {
         <DetalhePedidos
           pedido={
             selecionado &&
-            (
-              selecionado.status === "novo" ||
+            (selecionado.status === "novo" ||
               selecionado.status === "preparo" ||
-              selecionado.status === "pronto"
-            )
+              selecionado.status === "pronto" ||
+              selecionado.status === "cancelado")
               ? pedidoDetalhe
               : null
           }
           resumo={resumo}
           onFechar={() => setPedidoSelecionado(null)}
+          onNotificacaoChatPedido={(temNova) => {
+            if (!temNova && selecionado) {
+              marcarChatPedidoVisualizado(Number(selecionado.id));
+            }
+          }}
           onAceitar={() => {
             if (selecionado) {
               alterarStatus(selecionado.id, "preparo");
@@ -1122,7 +1364,7 @@ export function GestaoPedidos() {
 
   /* =====================================================
      ESTRUTURA PRINCIPAL
-===================================================== */
+  ===================================================== */
 
   return (
     <main className={styles.container}>
@@ -1130,21 +1372,26 @@ export function GestaoPedidos() {
         menus={menus}
         paginaAtiva={paginaAtiva}
         onSelectMenu={(id) => {
-          setPaginaAtiva(id as Pagina);
+          const destino = id as Pagina;
+          setPaginaAtiva(destino);
           setPedidoSelecionado(null);
-        }}
-       
-      />
 
+          if (destino === "duvidas") {
+            marcarDuvidasVisualizadas();
+            atualizarDuvidasAgora();
+          }
+        }}
+      />
       <div className={styles.areaPrincipal}>
         <Header
           nomeLoja={nomeLoja}
+          logoLoja={logoLoja}
           cargoUsuario="Comércio"
           iniciaisAvatar={nomeLoja.slice(0, 2).toUpperCase()}
-          qtdNotificacoes={novosPedidosCount}
+          qtdNotificacoes={badgePedidosSidebar}
           paginaAtual={titulos[paginaAtiva]}
+          onLogout={encerrarSessao}
         />
-
         <section className={styles.conteudo}>
           {renderPedidos()}
         </section>

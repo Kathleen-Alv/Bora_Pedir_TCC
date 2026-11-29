@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import styles from "./PortalGestao.module.css";
@@ -35,6 +35,7 @@ import { Horarios } from "./componentes_gestao/horarios/horarios";
 import { ParticiparPromocao } from "./componentes_gestao/promocao/participarPromocao/participarPromocao";
 import { MinhaPromocao } from "./componentes_gestao/promocao/minhaPromocao/minhaPromocao";
 import { Financeiro } from "./componentes_gestao/financeiro/financeiro";
+
 /* =====================================================
    TELAS DO PORTAL
 ===================================================== */
@@ -51,6 +52,10 @@ type Tela =
   | "perfil"
   | "horarios";
 
+function obterToken(): string | null {
+  return localStorage.getItem("token");
+}
+
 /* =====================================================
    PORTAL DE GESTÃO
 ===================================================== */
@@ -62,6 +67,48 @@ export function PortalGestao() {
   const [sidebarAberta, setSidebarAberta] = useState(true);
 
   const navigate = useNavigate();
+
+  /* =====================================================
+     ENCERRAR SESSÃO E VOLTAR PARA /
+  ===================================================== */
+
+  const encerrarSessao = useCallback(() => {
+    localStorage.removeItem("token");
+    navigate("/", { replace: true });
+  }, [navigate]);
+
+  /* =====================================================
+     PROTEÇÃO DE ROTA (BLOQUEIA ACESSO SEM TOKEN)
+  ===================================================== */
+
+  useEffect(() => {
+    if (!obterToken()) {
+      encerrarSessao();
+      return;
+    }
+
+    const verificarSessao = () => {
+      if (!obterToken()) {
+        encerrarSessao();
+      }
+    };
+
+    window.addEventListener("storage", verificarSessao);
+    window.addEventListener("pageshow", verificarSessao);
+
+    return () => {
+      window.removeEventListener("storage", verificarSessao);
+      window.removeEventListener("pageshow", verificarSessao);
+    };
+  }, [encerrarSessao]);
+
+  /* =====================================================
+     EVITAR RENDERIZAR TELA SEM TOKEN
+  ===================================================== */
+
+  if (!obterToken()) {
+    return null;
+  }
 
   /* =====================================================
      ALTERNAR SIDEBAR
@@ -329,10 +376,6 @@ export function PortalGestao() {
 
               <span>Horários de Funcionamento</span>
             </button>
-
-          
-
-           
           </div>
         </aside>
 
@@ -387,7 +430,7 @@ export function PortalGestao() {
 
           {/* FINANCEIRO */}
 
-          {telaAtual === "financeiro" && <Financeiro/>}
+          {telaAtual === "financeiro" && <Financeiro />}
 
           {/* PRECIFICAÇÃO */}
 
@@ -399,17 +442,15 @@ export function PortalGestao() {
 
           {/* MINHAS PROMOÇÕES */}
 
-          {telaAtual === "minhasPromocoes" && <MinhaPromocao/>}
+          {telaAtual === "minhasPromocoes" && <MinhaPromocao />}
 
           {/* PARTICIPAR DE PROMOÇÕES */}
 
-          {telaAtual === "participarPromocoes" && <ParticiparPromocao/>}
+          {telaAtual === "participarPromocoes" && <ParticiparPromocao />}
 
           {/* HORÁRIOS */}
 
           {telaAtual === "horarios" && <Horarios />}
-
-         
         </main>
       </div>
     </>

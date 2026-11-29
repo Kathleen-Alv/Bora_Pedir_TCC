@@ -117,10 +117,3 @@ export function somenteEntregador(req, res, next) {
 
     next();
 }
-
-
-
-
-
-
-

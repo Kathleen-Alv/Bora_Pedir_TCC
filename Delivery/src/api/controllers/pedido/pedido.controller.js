@@ -1,4 +1,3 @@
-
 import { db } from '../../../configBancoDeDados/database.js';
 import { randomInt } from 'node:crypto';
 
@@ -674,6 +673,7 @@ export async function buscarPedidoPorId(req, res) {
                 p.valor_liquido_comercio,
 
                 p.observacao,
+                p.motivo_recusa,
                 p.criado_em,
 
                 c.nome AS nome_cliente,
@@ -773,6 +773,7 @@ export async function buscarPedidoPorId(req, res) {
                 ...mapearFinanceiro(pedido),
 
                 observacao: pedido.observacao,
+                motivo_recusa: pedido.motivo_recusa ?? null,
                 criado_em: pedido.criado_em,
 
                 nome_cliente: pedido.nome_cliente,
@@ -868,6 +869,7 @@ export async function listarPedidosComercio(req, res) {
                 p.valor_liquido_comercio,
 
                 p.observacao,
+                p.motivo_recusa,
                 p.criado_em,
 
                 c.nome AS nome_cliente,
@@ -996,6 +998,7 @@ export async function listarPedidosComercio(req, res) {
                 ...mapearFinanceiro(pedido),
 
                 observacao: pedido.observacao,
+                motivo_recusa: pedido.motivo_recusa ?? null,
                 criado_em: pedido.criado_em,
 
                 nome_cliente: pedido.nome_cliente ?? 'Cliente',
@@ -1038,6 +1041,367 @@ export async function listarPedidosComercio(req, res) {
 
         return res.status(500).json({
             message: 'Erro interno ao consultar os pedidos.'
+        });
+
+    } finally {
+        if (conexao) {
+            conexao.release();
+        }
+    }
+}
+
+// ============================================================
+// CANCELAR PEDIDO (COMÉRCIO OU CLIENTE)
+// PATCH /api/pedidos/:id/cancelar
+// ============================================================
+
+export async function cancelarPedido(req, res) {
+    let conexao;
+    let transacaoIniciada = false;
+
+    try {
+        const pedidoId = Number(req.params.id);
+        const usuarioId = Number(
+            req.usuario?.id ?? req.usuario?.usuario_id ?? req.usuario?.sub
+        );
+        let clienteId = Number(req.usuario?.cliente_id);
+        let comercioId = Number(req.usuario?.comercio_id);
+        const papel = String(
+            req.usuario?.papel ?? req.usuario?.tipo ?? req.usuario?.role ?? ''
+        )
+            .trim()
+            .toUpperCase();
+
+        if (!Number.isSafeInteger(pedidoId) || pedidoId <= 0) {
+            return res.status(400).json({
+                message: 'ID do pedido inválido.'
+            });
+        }
+
+        if (!Number.isSafeInteger(usuarioId) || usuarioId <= 0) {
+            return res.status(401).json({
+                message: 'Usuário não autenticado.'
+            });
+        }
+
+        const motivoRecebido =
+            req.body?.motivo_cancelamento ??
+            req.body?.motivo_recusa ??
+            req.body?.motivo;
+
+        if (
+            typeof motivoRecebido !== 'string' ||
+            motivoRecebido.trim().length === 0
+        ) {
+            return res.status(400).json({
+                message: 'Informe o motivo do cancelamento.'
+            });
+        }
+
+        const motivoLimpo = motivoRecebido.trim();
+
+        if (motivoLimpo.length > 500) {
+            return res.status(400).json({
+                message: 'O motivo do cancelamento deve ter no máximo 500 caracteres.'
+            });
+        }
+
+        conexao = await db.getConnection();
+
+        // Fallback caso o JWT não traga cliente_id ou comercio_id diretamente
+        if (papel === 'CLIENTE' && (!Number.isSafeInteger(clienteId) || clienteId <= 0)) {
+            const clientes = await conexao.query(
+                `SELECT id FROM clientes WHERE usuario_id = ? LIMIT 1`,
+                [usuarioId]
+            );
+            if (clientes.length > 0) {
+                clienteId = Number(clientes[0].id);
+            } else {
+                clienteId = usuarioId;
+            }
+        }
+
+        if (papel === 'COMERCIO' && (!Number.isSafeInteger(comercioId) || comercioId <= 0)) {
+            const comercios = await conexao.query(
+                `SELECT id FROM comercios WHERE usuario_id = ? LIMIT 1`,
+                [usuarioId]
+            );
+            if (comercios.length > 0) {
+                comercioId = Number(comercios[0].id);
+            }
+        }
+
+        const ehComercio =
+            papel === 'COMERCIO' &&
+            Number.isSafeInteger(comercioId) &&
+            comercioId > 0;
+
+        const ehCliente =
+            (papel === 'CLIENTE' || papel === 'USUARIO' || papel === '') &&
+            Number.isSafeInteger(clienteId) &&
+            clienteId > 0;
+
+        if (!ehComercio && !ehCliente) {
+            return res.status(403).json({
+                message: 'Apenas o cliente ou o comércio pode cancelar um pedido.'
+            });
+        }
+
+        await conexao.beginTransaction();
+        transacaoIniciada = true;
+
+        // ====================================================
+        // 1. LOCALIZAR E BLOQUEAR O PEDIDO
+        // ====================================================
+
+        const pedidos = await conexao.query(
+            `
+            SELECT
+                id,
+                cliente_id,
+                comercio_id,
+                status
+            FROM pedidos
+            WHERE id = ?
+            LIMIT 1
+            FOR UPDATE
+            `,
+            [pedidoId]
+        );
+
+        if (pedidos.length === 0) {
+            throw Object.assign(
+                new Error('Pedido não encontrado.'),
+                { status: 404 }
+            );
+        }
+
+        const pedido = pedidos[0];
+
+        // ====================================================
+        // 2. VALIDAR VÍNCULO DO USUÁRIO COM O PEDIDO
+        // ====================================================
+
+        if (ehComercio && Number(pedido.comercio_id) !== comercioId) {
+            throw Object.assign(
+                new Error('Este pedido não pertence ao seu comércio.'),
+                { status: 403 }
+            );
+        }
+
+        // Aceita tanto pedidos.cliente_id === clienteId quanto pedidos.cliente_id === usuarioId
+        if (
+            ehCliente &&
+            Number(pedido.cliente_id) !== clienteId &&
+            Number(pedido.cliente_id) !== usuarioId
+        ) {
+            throw Object.assign(
+                new Error('Este pedido não pertence à sua conta.'),
+                { status: 403 }
+            );
+        }
+
+        // ====================================================
+        // 3. VALIDAR STATUS PERMITIDO PARA CANCELAMENTO
+        // ====================================================
+
+        const statusAtual = pedido.status;
+
+        if (statusAtual === 'CANCELADO') {
+            throw Object.assign(
+                new Error('Este pedido já foi cancelado.'),
+                { status: 409 }
+            );
+        }
+
+        if (ehCliente) {
+            if (statusAtual !== 'PENDENTE') {
+                throw Object.assign(
+                    new Error(
+                        'Não é possível cancelar o pedido após ele ter sido aceito pelo comércio.'
+                    ),
+                    { status: 409 }
+                );
+            }
+        }
+
+        if (ehComercio) {
+            const statusPermitidosComercio = [
+                'PENDENTE',
+                'ACEITO',
+                'EM_PREPARO',
+                'PRONTO'
+            ];
+
+            if (!statusPermitidosComercio.includes(statusAtual)) {
+                throw Object.assign(
+                    new Error(
+                        `Não é possível cancelar um pedido com status ${statusAtual}.`
+                    ),
+                    { status: 409 }
+                );
+            }
+        }
+
+        // ====================================================
+        // 4. VERIFICAR SE EXISTE ENTREGA JÁ RETIRADA PELO MOTOBOY
+        // ====================================================
+
+        const entregas = await conexao.query(
+            `
+            SELECT
+                id,
+                status
+            FROM entregas
+            WHERE pedido_id = ?
+            LIMIT 1
+            FOR UPDATE
+            `,
+            [pedidoId]
+        );
+
+        if (entregas.length > 0) {
+            const entrega = entregas[0];
+
+            if (
+                entrega.status === 'SAIU_PARA_ENTREGA' ||
+                entrega.status === 'CONCLUIDA'
+            ) {
+                throw Object.assign(
+                    new Error(
+                        'Não é possível cancelar o pedido pois a entrega já foi retirada pelo entregador.'
+                    ),
+                    { status: 409 }
+                );
+            }
+
+            if (entrega.status !== 'CANCELADA') {
+                await conexao.query(
+                    `
+                    UPDATE entregas
+                    SET
+                        status = 'CANCELADA',
+                        motivo_cancelamento = ?
+                    WHERE id = ?
+                    `,
+                    [
+                        ehComercio
+                            ? `Cancelado pelo comércio: ${motivoLimpo}`
+                            : `Cancelado pelo cliente: ${motivoLimpo}`,
+                        Number(entrega.id)
+                    ]
+                );
+            }
+        }
+
+        // ====================================================
+        // 5. ATUALIZAR PEDIDO PARA CANCELADO
+        // ====================================================
+
+        const autorTexto = ehComercio ? 'COMÉRCIO' : 'CLIENTE';
+        const motivoFormatado = `Cancelado pelo ${autorTexto}: ${motivoLimpo}`;
+
+        await conexao.query(
+            `
+            UPDATE pedidos
+            SET
+                status = 'CANCELADO',
+                motivo_recusa = ?
+            WHERE id = ?
+            `,
+            [motivoFormatado, pedidoId]
+        );
+
+        // ====================================================
+        // 6. NOTIFICAR E ENCERRAR CHAT DO PEDIDO (SE EXISTIR)
+        // ====================================================
+
+        const chats = await conexao.query(
+            `
+            SELECT
+                id,
+                status
+            FROM chat
+            WHERE pedido_id = ?
+            LIMIT 1
+            FOR UPDATE
+            `,
+            [pedidoId]
+        );
+
+        if (chats.length > 0) {
+            const chat = chats[0];
+            const chatId = Number(chat.id);
+
+            const mensagemSistema = ehComercio
+                ? `Pedido cancelado pelo comércio. Motivo: ${motivoLimpo}`
+                : `Pedido cancelado pelo cliente. Motivo: ${motivoLimpo}`;
+
+            await conexao.query(
+                `
+                INSERT INTO mensagem_chat (
+                    chat_id,
+                    remetente_usuario_id,
+                    remetente_tipo,
+                    mensagem,
+                    tipo_mensagem
+                )
+                VALUES (?, ?, ?, ?, 'SISTEMA')
+                `,
+                [
+                    chatId,
+                    usuarioId,
+                    autorTexto,
+                    mensagemSistema
+                ]
+            );
+
+            if (chat.status === 'ABERTO') {
+                await conexao.query(
+                    `
+                    UPDATE chat
+                    SET
+                        status = 'ENCERRADO',
+                        encerrado_em = NOW()
+                    WHERE id = ?
+                    `,
+                    [chatId]
+                );
+            }
+        }
+
+        // ====================================================
+        // 7. CONFIRMAR TRANSAÇÃO
+        // ====================================================
+
+        await conexao.commit();
+        transacaoIniciada = false;
+
+        return res.status(200).json({
+            sucesso: true,
+            message: 'Pedido cancelado com sucesso.',
+            pedido: {
+                id: pedidoId,
+                status_anterior: statusAtual,
+                status_atual: 'CANCELADO',
+                cancelado_por: autorTexto,
+                motivo_cancelamento: motivoLimpo,
+                motivo_recusa: motivoFormatado
+            }
+        });
+
+    } catch (error) {
+        if (conexao && transacaoIniciada) {
+            await conexao.rollback();
+            transacaoIniciada = false;
+        }
+
+        console.error('Erro ao cancelar pedido:', error);
+
+        return res.status(error.status || 500).json({
+            message: error.status
+                ? error.message
+                : 'Erro interno ao cancelar o pedido.'
         });
 
     } finally {
@@ -1397,6 +1761,7 @@ export async function listarHistoricoPedidos(req, res) {
                 p.taxa_pagamento_valor,
                 p.valor_liquido_comercio,
 
+                p.motivo_recusa,
                 p.criado_em,
 
                 dc.nome_comercio,
@@ -1503,6 +1868,7 @@ export async function listarHistoricoPedidos(req, res) {
 
                 ...mapearFinanceiro(pedido),
 
+                motivo_recusa: pedido.motivo_recusa ?? null,
                 criado_em: pedido.criado_em,
 
                 nome_comercio: pedido.nome_comercio,

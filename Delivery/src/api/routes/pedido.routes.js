@@ -1,4 +1,3 @@
-
 import express from 'express';
 import multer from 'multer';
 import path from 'path';
@@ -13,6 +12,7 @@ import {
   criarPedido,
   listarPedidosComercio,
   atualizarStatusPedido,
+  cancelarPedido,
   listarHistoricoPedidos
 } from '../controllers/pedido/pedido.controller.js';
 
@@ -286,6 +286,17 @@ router.post(
   autenticar,
   receberFotosAvaliacao,
   criarAvaliacaoPedido
+);
+
+// =====================================================
+// CANCELAR PEDIDO (COMÉRCIO OU CLIENTE)
+// PATCH /api/pedidos/:id/cancelar
+// =====================================================
+
+router.patch(
+  '/:id/cancelar',
+  autenticar,
+  cancelarPedido
 );
 
 // =====================================================

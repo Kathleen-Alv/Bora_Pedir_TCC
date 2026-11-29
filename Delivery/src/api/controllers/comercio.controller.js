@@ -3,7 +3,57 @@
 // ================================================================
 
 import { db } from '../../configBancoDeDados/database.js';
-import { verificarStatusComercio } from '../services/verificarHorariosComercio.js';
+
+
+// ================================================================
+// HELPERS DE DATA/HORA OFICIAL DE BRASÍLIA (AMERICA/SAO_PAULO)
+// ================================================================
+
+function obterDataHoraBrasilia() {
+    const agora = new Date();
+
+    const formatador = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Sao_Paulo',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+    });
+
+    const partes = formatador.formatToParts(agora);
+    const mapa = {};
+    for (const p of partes) {
+        mapa[p.type] = p.value;
+    }
+
+    const diasMap = {
+        Sun: 'DOMINGO',
+        Mon: 'SEGUNDA',
+        Tue: 'TERCA',
+        Wed: 'QUARTA',
+        Thu: 'QUINTA',
+        Fri: 'SEXTA',
+        Sat: 'SABADO',
+    };
+
+    const diaSemana = diasMap[mapa.weekday];
+    const hora = Number(mapa.hour === '24' ? 0 : mapa.hour);
+    const minuto = Number(mapa.minute);
+    const segundo = Number(mapa.second);
+
+    return {
+        diaSemana,
+        minutosTotais: hora * 60 + minuto,
+        horaFormatada: `${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}:${String(segundo).padStart(2, '0')}`,
+    };
+}
+
+function horaStringParaMinutos(horaStr) {
+    if (!horaStr) return 0;
+    const [h, m] = String(horaStr).split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+}
 
 
 // ================================================================
@@ -742,56 +792,127 @@ export async function alterarStatusComercio(req, res) {
 // ================================================================
 
 export const verificarStatusPublicoComercio = async (req, res) => {
-  try {
-    const comercioId = Number(req.params.id);
+    let conexao;
 
-    if (!comercioId || Number.isNaN(comercioId)) {
-      return res.status(400).json({
-        sucesso: false,
-        mensagem: 'ID do comércio inválido.',
-      });
+    try {
+        const comercioId = Number(req.params.id);
+
+        if (!comercioId || Number.isNaN(comercioId)) {
+            return res.status(400).json({
+                sucesso: false,
+                mensagem: 'ID do comércio inválido.',
+            });
+        }
+
+        conexao = await db.getConnection();
+
+        // 1. Verifica se o comércio existe e o status manual em dados_comercio
+        const dadosRows = await conexao.query(
+            `
+            SELECT aberto
+            FROM dados_comercio
+            WHERE comercio_id = ?
+            LIMIT 1
+            `,
+            [comercioId]
+        );
+
+        if (!dadosRows || dadosRows.length === 0) {
+            return res.status(404).json({
+                sucesso: false,
+                mensagem: 'Comércio não encontrado.',
+            });
+        }
+
+        const abertoManual = Number(dadosRows[0].aberto) === 1;
+
+        // 2. Busca os horários cadastrados na tabela horarios_comercio
+        const horariosRows = await conexao.query(
+            `
+            SELECT dia_semana, abertura, fechamento
+            FROM horarios_comercio
+            WHERE comercio_id = ?
+            ORDER BY FIELD(
+                dia_semana,
+                'SEGUNDA','TERCA','QUARTA','QUINTA','SEXTA','SABADO','DOMINGO'
+            ), abertura ASC
+            `,
+            [comercioId]
+        );
+
+        const horarios = Array.isArray(horariosRows) ? horariosRows : [];
+
+        // 3. Pega o dia e hora oficial de Brasília (America/Sao_Paulo)
+        const { diaSemana, minutosTotais, horaFormatada } = obterDataHoraBrasilia();
+
+        // 4. Localiza o expediente cadastrado para o dia de hoje
+        const hoje = horarios.find(
+            (h) => String(h.dia_semana).toUpperCase() === diaSemana
+        );
+
+        let horarioHoje = 'Fechado hoje';
+        let dentroDoHorario = false;
+
+        if (hoje && hoje.abertura && hoje.fechamento) {
+            const ini = String(hoje.abertura).slice(0, 5);
+            const fim = String(hoje.fechamento).slice(0, 5);
+            horarioHoje = `${ini} às ${fim}`;
+
+            const minAbertura = horaStringParaMinutos(hoje.abertura);
+            const minFechamento = horaStringParaMinutos(hoje.fechamento);
+
+            if (minFechamento >= minAbertura) {
+                dentroDoHorario =
+                    minutosTotais >= minAbertura && minutosTotais < minFechamento;
+            } else {
+                // Caso o horário vire a madrugada (ex: 18:00 às 02:00)
+                dentroDoHorario =
+                    minutosTotais >= minAbertura || minutosTotais < minFechamento;
+            }
+        }
+
+        // 5. Define o status final e o motivo
+        let abertoFinal = false;
+        let motivo = 'FECHADO_HOJE';
+        let mensagem = 'Fechado hoje.';
+
+        if (!abertoManual) {
+            abertoFinal = false;
+            motivo = 'FECHADO_MANUALMENTE';
+            mensagem = 'Estabelecimento fechado no momento.';
+        } else if (!hoje) {
+            abertoFinal = false;
+            motivo = 'FECHADO_HOJE';
+            mensagem = 'Não abre neste dia da semana.';
+        } else if (!dentroDoHorario) {
+            abertoFinal = false;
+            motivo = 'FORA_DO_HORARIO';
+            mensagem = `Fechado agora. Horário de hoje: ${horarioHoje}.`;
+        } else {
+            abertoFinal = true;
+            motivo = 'ABERTO';
+            mensagem = `Aberto agora (${horarioHoje}).`;
+        }
+
+        return res.status(200).json({
+            sucesso: true,
+            aberto: abertoFinal,
+            motivo,
+            mensagem,
+            dia_atual: diaSemana,
+            hora_atual: horaFormatada,
+            horario_hoje: horarioHoje,
+            horarios,
+        });
+    } catch (erro) {
+        console.error('ERRO AO VERIFICAR STATUS PÚBLICO DO COMÉRCIO:', erro);
+        return res.status(500).json({
+            sucesso: false,
+            mensagem: 'Erro ao consultar horário do comércio.',
+        });
+    } finally {
+        if (conexao) {
+            conexao.release();
+        }
     }
-
-    const status = await verificarStatusComercio(comercioId);
-
-    const horariosRows = await db.query(
-      `SELECT dia_semana, aberto, abertura, fechamento
-       FROM horarios_comercio
-       WHERE comercio_id = ?
-       ORDER BY dia_semana ASC`,
-      [comercioId]
-    );
-
-    const horarios = Array.isArray(horariosRows) ? horariosRows : [];
-
-    // Dia atual no fuso de São Paulo (0 = Domingo ... 6 = Sábado)
-    const agoraSp = new Date(
-      new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })
-    );
-    const diaHoje = agoraSp.getDay();
-
-    const hoje = horarios.find((h) => Number(h.dia_semana) === diaHoje);
-
-    let horarioHoje = 'Fechado hoje';
-    if (hoje && Number(hoje.aberto) === 1 && hoje.abertura && hoje.fechamento) {
-      const ini = String(hoje.abertura).slice(0, 5);
-      const fim = String(hoje.fechamento).slice(0, 5);
-      horarioHoje = `${ini} às ${fim}`;
-    }
-
-    return res.status(200).json({
-      sucesso: true,
-      aberto: status.aberto,
-      motivo: status.motivo,
-      mensagem: status.mensagem,
-      horario_hoje: horarioHoje,
-      horarios,
-    });
-  } catch (erro) {
-    console.error('ERRO AO VERIFICAR STATUS PÚBLICO DO COMÉRCIO:', erro);
-    return res.status(500).json({
-      sucesso: false,
-      mensagem: 'Erro ao consultar horário do comércio.',
-    });
-  }
 };

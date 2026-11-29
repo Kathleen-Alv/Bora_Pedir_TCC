@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -6,13 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../services/monitor_cancelamento_pedido_service.dart';
 import '../../widgets/bottom_navigation.dart';
 
-import '../pedido/componentes/pedido_header.dart';
-import '../pedido/componentes/seu_pedido.dart';
+import '../pedido/componentes/acompanhar_pedido.dart';
 import '../pedido/componentes/cartao_restaurante.dart';
 import '../pedido/componentes/foto_pedido.dart';
-import '../pedido/componentes/acompanhar_pedido.dart';
+import '../pedido/componentes/pedido_header.dart';
+import '../pedido/componentes/seu_pedido.dart';
 
 /// ===============================================================
 /// BORA PEDIR — TELA DO PEDIDO
@@ -20,7 +20,7 @@ import '../pedido/componentes/acompanhar_pedido.dart';
 /// INTEGRAÇÃO:
 /// - GET /api/pedidos/:id
 /// - Autenticação Bearer Token
-/// - Atualização do pedido a cada 15 segundos
+/// - Atualização do pedido a cada 5 segundos
 /// - Atualização das fotos a cada 3 segundos
 /// - Atualização imediata ao retornar ao aplicativo
 ///
@@ -63,7 +63,6 @@ class PedidoPage extends StatefulWidget {
 
 class PedidoPageState extends State<PedidoPage>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-
   // =============================================================
   // MENU INFERIOR
   // =============================================================
@@ -74,9 +73,7 @@ class PedidoPageState extends State<PedidoPage>
   // ENDEREÇO DA API
   // =============================================================
 
-  // Emulador Android: http://10.0.2.2:3000
-  // Celular físico: utilizar o IP do computador.
-  static const String baseUrl = 'http://localhost:3000';
+  static String get baseUrl => MonitorCancelamentoPedidoService.baseUrl;
 
   // =============================================================
   // ATUALIZAÇÕES AUTOMÁTICAS
@@ -87,7 +84,6 @@ class PedidoPageState extends State<PedidoPage>
 
   bool _buscaEmAndamento = false;
 
-  // Mantém o estado do componente FotoPedido.
   final GlobalKey<FotoPedidoState> fotoPedidoKey =
       GlobalKey<FotoPedidoState>();
 
@@ -194,11 +190,9 @@ class PedidoPageState extends State<PedidoPage>
       buscarPedido(silencioso: true);
 
       _atualizarFotos();
-    } else if (
-      state == AppLifecycleState.paused ||
-      state == AppLifecycleState.inactive ||
-      state == AppLifecycleState.detached
-    ) {
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
       _pararAtualizacoes();
     }
   }
@@ -214,7 +208,7 @@ class PedidoPageState extends State<PedidoPage>
 
     if (!pedidoEncerrado) {
       _timerAtualizacao = Timer.periodic(
-        const Duration(seconds: 15),
+        const Duration(seconds: 5),
         (_) {
           if (!mounted || pedidoEncerrado) return;
 
@@ -262,10 +256,7 @@ class PedidoPageState extends State<PedidoPage>
   // =============================================================
 
   String _normalizarStatus(String status) {
-    return status
-        .trim()
-        .toUpperCase()
-        .replaceAll(' ', '_');
+    return status.trim().toUpperCase().replaceAll(' ', '_');
   }
 
   // =============================================================
@@ -278,127 +269,80 @@ class PedidoPageState extends State<PedidoPage>
     switch (status) {
       case 'PENDENTE':
       case 'AGUARDANDO_CONFIRMACAO':
-
         statusTitulo = 'Aguardando confirmação';
-
         statusDescricao =
             'O restaurante recebeu seu pedido e vai confirmar em instantes.';
-
         statusIcone = Icons.mark_chat_unread_rounded;
-
         etapaAtual = 0;
-
         pedidoEncerrado = false;
-
         break;
 
       case 'ACEITO':
       case 'EM_PREPARO':
       case 'PREPARO':
-
         statusTitulo = 'Em preparo';
-
         statusDescricao =
             'O restaurante confirmou seu pedido e está preparando tudo.';
-
         statusIcone = Icons.soup_kitchen_rounded;
-
         etapaAtual = 1;
-
         pedidoEncerrado = false;
-
         break;
 
       case 'PRONTO':
-
         statusTitulo = 'Pronto, aguardando entregador';
-
         statusDescricao =
             'Seu pedido está pronto e aguardando um entregador.';
-
         statusIcone = Icons.inventory_2_rounded;
-
         etapaAtual = 1;
-
         pedidoEncerrado = false;
-
         break;
 
       case 'SAIU_PARA_ENTREGA':
       case 'EM_ENTREGA':
       case 'A_CAMINHO':
-
         statusTitulo = 'Saiu para entrega';
-
         statusDescricao =
             'Seu pedido saiu do restaurante. Está a caminho!';
-
         statusIcone = Icons.delivery_dining_rounded;
-
         etapaAtual = 2;
-
         pedidoEncerrado = false;
-
         break;
 
       case 'CONCLUIDO':
       case 'ENTREGUE':
-
         statusTitulo = 'Pedido entregue';
-
         statusDescricao =
             'Bom apetite! Esperamos que você aproveite seu pedido.';
-
         statusIcone = Icons.check_circle_rounded;
-
         etapaAtual = 3;
-
         pedidoEncerrado = true;
-
         break;
 
       case 'RECUSADO':
       case 'REJEITADO':
-
         statusTitulo = 'Pedido recusado';
-
         statusDescricao =
             'O restaurante não pôde aceitar seu pedido. Consulte o suporte para mais informações.';
-
         statusIcone = Icons.cancel_rounded;
-
         etapaAtual = 0;
-
         pedidoEncerrado = true;
-
         break;
 
       case 'CANCELADO':
       case 'CANCELADA':
-
         statusTitulo = 'Pedido cancelado';
-
         statusDescricao = 'Este pedido foi cancelado.';
-
         statusIcone = Icons.block_rounded;
-
         etapaAtual = 0;
-
         pedidoEncerrado = true;
-
         break;
 
       default:
-
         statusTitulo = 'Aguardando confirmação';
-
         statusDescricao =
             'O restaurante recebeu seu pedido e vai confirmar em instantes.';
-
         statusIcone = Icons.mark_chat_unread_rounded;
-
         etapaAtual = 0;
-
         pedidoEncerrado = false;
     }
   }
@@ -422,8 +366,7 @@ class PedidoPageState extends State<PedidoPage>
     }
 
     try {
-      final preferencias =
-          await SharedPreferences.getInstance();
+      final preferencias = await SharedPreferences.getInstance();
 
       final token = preferencias.getString('token');
 
@@ -480,6 +423,10 @@ class PedidoPageState extends State<PedidoPage>
       final Map<String, dynamic> pedido =
           Map<String, dynamic>.from(dados['pedido']);
 
+      // Notifica o monitor global de cancelamento (abre o modal sobre a tela se cancelado)
+      await MonitorCancelamentoPedidoService.instance
+          .processarPedidoMapa(pedido);
+
       // =========================================================
       // ITENS DO PEDIDO
       // =========================================================
@@ -490,11 +437,9 @@ class PedidoPageState extends State<PedidoPage>
       final itensCarregados = itensJson.map((itemJson) {
         final item = Map<String, dynamic>.from(itemJson);
 
-        final quantidade =
-            _converterInt(item['quantidade']);
+        final quantidade = _converterInt(item['quantidade']);
 
-        final preco =
-            _converterDouble(item['preco']);
+        final preco = _converterDouble(item['preco']);
 
         return ItemPedido(
           nome: item['nome']?.toString() ?? 'Produto',
@@ -513,14 +458,11 @@ class PedidoPageState extends State<PedidoPage>
       // STATUS E CÓDIGO
       // =========================================================
 
-      final statusRecebido =
-          pedido['status']?.toString() ?? '';
+      final statusRecebido = pedido['status']?.toString() ?? '';
 
-      final statusNormalizado =
-          _normalizarStatus(statusRecebido);
+      final statusNormalizado = _normalizarStatus(statusRecebido);
 
-      final codigoRecebido =
-          pedido['codigo_entrega']?.toString().trim();
+      final codigoRecebido = pedido['codigo_entrega']?.toString().trim();
 
       final codigoDisponivel =
           statusNormalizado == 'SAIU_PARA_ENTREGA' &&
@@ -534,7 +476,8 @@ class PedidoPageState extends State<PedidoPage>
 
       final avaliadoRecebido = pedido['avaliado'];
 
-      final bool avaliado = avaliadoRecebido == true ||
+      final bool avaliado =
+          avaliadoRecebido == true ||
           avaliadoRecebido == 1 ||
           avaliadoRecebido?.toString() == '1' ||
           avaliadoRecebido?.toString().toLowerCase() == 'true';
@@ -546,31 +489,24 @@ class PedidoPageState extends State<PedidoPage>
       setState(() {
         numeroPedido = pedido['id']?.toString() ?? '';
 
-        nomeCliente =
-            pedido['nome_cliente']?.toString() ?? '';
+        nomeCliente = pedido['nome_cliente']?.toString() ?? '';
 
         nomeRestaurante =
             pedido['nome_restaurante']?.toString() ?? 'Restaurante';
 
-        logoRestaurante =
-            pedido['logo_restaurante']?.toString();
+        logoRestaurante = pedido['logo_restaurante']?.toString();
 
-        subtotal =
-            _converterDouble(pedido['subtotal']);
+        subtotal = _converterDouble(pedido['subtotal']);
 
-        taxaEntrega =
-            _converterDouble(pedido['taxa_entrega']);
+        taxaEntrega = _converterDouble(pedido['taxa_entrega']);
 
-        total =
-            _converterDouble(pedido['valor_total']);
+        total = _converterDouble(pedido['valor_total']);
 
         itens = itensCarregados;
 
         pedidoAvaliado = avaliado;
 
-        codigoEntrega = codigoDisponivel
-            ? codigoRecebido
-            : null;
+        codigoEntrega = codigoDisponivel ? codigoRecebido : null;
 
         exibirCodigoEntrega = codigoDisponivel;
 
@@ -603,7 +539,7 @@ class PedidoPageState extends State<PedidoPage>
 
         if (_timerAtualizacao == null) {
           _timerAtualizacao = Timer.periodic(
-            const Duration(seconds: 15),
+            const Duration(seconds: 5),
             (_) {
               if (!mounted || pedidoEncerrado) return;
 
@@ -674,9 +610,7 @@ class PedidoPageState extends State<PedidoPage>
               size: 27,
             ),
           ),
-
           const SizedBox(height: 12),
-
           const Text(
             'Seu código de entrega',
             textAlign: TextAlign.center,
@@ -686,9 +620,7 @@ class PedidoPageState extends State<PedidoPage>
               fontWeight: FontWeight.w900,
             ),
           ),
-
           const SizedBox(height: 6),
-
           const Text(
             'Informe este código ao entregador quando ele chegar.',
             textAlign: TextAlign.center,
@@ -698,9 +630,7 @@ class PedidoPageState extends State<PedidoPage>
               height: 1.4,
             ),
           ),
-
           const SizedBox(height: 17),
-
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(
@@ -725,9 +655,7 @@ class PedidoPageState extends State<PedidoPage>
               ),
             ),
           ),
-
           const SizedBox(height: 12),
-
           const Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -807,10 +735,6 @@ class PedidoPageState extends State<PedidoPage>
 
     final compacto = largura < 390;
 
-    // ===========================================================
-    // CARREGAMENTO INICIAL
-    // ===========================================================
-
     if (carregando) {
       return const Scaffold(
         backgroundColor: PedidoCores.fundo,
@@ -821,10 +745,6 @@ class PedidoPageState extends State<PedidoPage>
         ),
       );
     }
-
-    // ===========================================================
-    // ERRO NA CONSULTA
-    // ===========================================================
 
     if (erro != null) {
       return Scaffold(
@@ -840,9 +760,7 @@ class PedidoPageState extends State<PedidoPage>
                   color: PedidoCores.vermelho,
                   size: 48,
                 ),
-
                 const SizedBox(height: 12),
-
                 Text(
                   erro!,
                   textAlign: TextAlign.center,
@@ -851,9 +769,7 @@ class PedidoPageState extends State<PedidoPage>
                     fontSize: 14,
                   ),
                 ),
-
                 const SizedBox(height: 16),
-
                 ElevatedButton(
                   onPressed: buscarPedido,
                   style: ElevatedButton.styleFrom(
@@ -869,27 +785,18 @@ class PedidoPageState extends State<PedidoPage>
       );
     }
 
-    // ===========================================================
-    // TELA PRINCIPAL
-    // ===========================================================
-
     return Scaffold(
       backgroundColor: PedidoCores.fundo,
       body: SafeArea(
         top: false,
         child: Stack(
           children: [
-            // ===================================================
-            // CONTEÚDO PRINCIPAL
-            // ===================================================
-
             Positioned.fill(
               child: CustomScrollView(
                 slivers: [
                   const SliverToBoxAdapter(
                     child: PedidoHeader(),
                   ),
-
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
@@ -901,10 +808,6 @@ class PedidoPageState extends State<PedidoPage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // =====================================
-                          // CARTÃO DO RESTAURANTE
-                          // =====================================
-
                           CartaoRestaurante(
                             nomeRestaurante: nomeRestaurante,
                             logoRestaurante: logoRestaurante,
@@ -916,13 +819,7 @@ class PedidoPageState extends State<PedidoPage>
                             totalAvaliacoes: null,
                             onContato: widget.onContato,
                           ),
-
                           const SizedBox(height: 24),
-
-                          // =====================================
-                          // ACOMPANHE SEU PEDIDO
-                          // =====================================
-
                           AcompanhePedido(
                             pedidoId: widget.pedidoId,
                             nomeComercio: nomeRestaurante,
@@ -934,37 +831,19 @@ class PedidoPageState extends State<PedidoPage>
                                     'PEDIDO_RECUSADO' &&
                                 _normalizarStatus(statusTitulo) !=
                                     'PEDIDO_CANCELADO',
-                            movimentoController:
-                                movimentoController,
+                            movimentoController: movimentoController,
                             compacto: compacto,
                           ),
-
-                          // =====================================
-                          // CÓDIGO DE ENTREGA
-                          // =====================================
-
                           if (exibirCodigoEntrega) ...[
                             const SizedBox(height: 16),
                             _cartaoCodigoEntrega(),
                           ],
-
                           const SizedBox(height: 24),
-
-                          // =====================================
-                          // FOTOS DO PEDIDO
-                          // =====================================
-
                           FotoPedido(
                             key: fotoPedidoKey,
                             pedidoId: widget.pedidoId,
                           ),
-
                           const SizedBox(height: 24),
-
-                          // =====================================
-                          // SEU PEDIDO
-                          // =====================================
-
                           SeuPedido(
                             numeroPedido: numeroPedido,
                             nomeCliente: nomeCliente,
@@ -973,15 +852,8 @@ class PedidoPageState extends State<PedidoPage>
                             taxaEntrega: taxaEntrega,
                             total: total,
                           ),
-
                           const SizedBox(height: 16),
-
-                          // =====================================
-                          // AJUDA
-                          // =====================================
-
                           _ajudaCard(),
-
                           const SizedBox(height: 120),
                         ],
                       ),
@@ -990,11 +862,6 @@ class PedidoPageState extends State<PedidoPage>
                 ],
               ),
             ),
-
-            // ===================================================
-            // MENU INFERIOR FIXO
-            // ===================================================
-
             Positioned(
               left: 0,
               right: 0,
@@ -1043,9 +910,7 @@ class PedidoPageState extends State<PedidoPage>
               size: 25,
             ),
           ),
-
           const SizedBox(width: 12),
-
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1057,9 +922,7 @@ class PedidoPageState extends State<PedidoPage>
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-
                 SizedBox(height: 3),
-
                 Text(
                   'Entre em contato com o restaurante sobre seu pedido.',
                   style: TextStyle(
@@ -1071,7 +934,6 @@ class PedidoPageState extends State<PedidoPage>
               ],
             ),
           ),
-
           const Icon(
             Icons.chevron_right_rounded,
             color: PedidoCores.textoSuave,

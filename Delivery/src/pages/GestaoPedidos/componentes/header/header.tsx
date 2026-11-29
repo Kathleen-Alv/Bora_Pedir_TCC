@@ -1,27 +1,35 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./header.module.css";
 
 interface HeaderProps {
   nomeLoja?: string;
+  logoLoja?: string | null;
   cargoUsuario?: string;
   iniciaisAvatar?: string;
   qtdNotificacoes?: number;
   paginaAtual?: string;
   onToggleLoja?: (aberta: boolean) => void;
   onNavigatePortal?: () => void;
+  onLogout?: () => void;
 }
 
 export function Header({
   nomeLoja = "Recanto Nordestino",
+  logoLoja,
   cargoUsuario = "Administrador",
   iniciaisAvatar = "RN",
   qtdNotificacoes = 0,
   onToggleLoja,
   onNavigatePortal,
+  onLogout,
 }: HeaderProps) {
   const navigate = useNavigate();
   const [lojaAberta, setLojaAberta] = useState(true);
+  const [menuUsuarioAberto, setMenuUsuarioAberto] = useState(false);
+  const [erroLogo, setErroLogo] = useState(false);
+
+  const menuRef = useRef<HTMLDivElement>(null);
 
   /* =========================================================
      CARREGAR STATUS ATUAL DA LOJA AO MONTAR
@@ -56,12 +64,25 @@ export function Header({
   }, []);
 
   /* =========================================================
+     FECHAR DROPDOWN AO CLICAR FORA
+  ========================================================= */
+  useEffect(() => {
+    function handleClickFora(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuUsuarioAberto(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickFora);
+    return () => document.removeEventListener("mousedown", handleClickFora);
+  }, []);
+
+  /* =========================================================
      ALTERNAR STATUS (ABRIR / FECHAR COMÉRCIO)
   ========================================================= */
   const handleToggleLoja = async () => {
     const novoStatus = !lojaAberta;
 
-    // Atualiza o visual imediatamente
     setLojaAberta(novoStatus);
 
     if (onToggleLoja) {
@@ -91,6 +112,17 @@ export function Header({
     } else {
       navigate("/gestao");
     }
+  };
+
+  const handleSair = () => {
+    setMenuUsuarioAberto(false);
+    localStorage.removeItem("token");
+
+    if (onLogout) {
+      onLogout();
+    }
+
+    navigate("/");
   };
 
   return (
@@ -134,18 +166,80 @@ export function Header({
           type="button"
           className={styles.botaoNotificacao}
           aria-label="Notificações"
-        >
-          
-        </button>
+        />
 
-        {/* INFORMAÇÕES DO USUÁRIO */}
-        <div className={styles.usuario}>
-          <div className={styles.avatar}>{iniciaisAvatar}</div>
-          <div className={styles.dadosUsuario}>
-            <strong>{nomeLoja}</strong>
-            <span>{cargoUsuario}</span>
-          </div>
-      
+        {/* INFORMAÇÕES DO COMÉRCIO + DROPDOWN SAIR */}
+        <div className={styles.usuarioWrapper} ref={menuRef}>
+          <button
+            type="button"
+            className={styles.usuario}
+            onClick={() => setMenuUsuarioAberto((prev) => !prev)}
+            aria-expanded={menuUsuarioAberto}
+            aria-haspopup="menu"
+          >
+            <div className={styles.avatar}>
+              {logoLoja && !erroLogo ? (
+                <img
+                  src={logoLoja}
+                  alt={`Logo ${nomeLoja}`}
+                  className={styles.logoAvatar}
+                  onError={() => setErroLogo(true)}
+                />
+              ) : (
+                iniciaisAvatar
+              )}
+            </div>
+
+            <div className={styles.dadosUsuario}>
+              <strong>{nomeLoja}</strong>
+              <span>{cargoUsuario}</span>
+            </div>
+
+            <svg
+              className={`${styles.setaMenu} ${
+                menuUsuarioAberto ? styles.setaMenuAberta : ""
+              }`}
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
+          {menuUsuarioAberto && (
+            <div className={styles.dropdownUsuario} role="menu">
+              <button
+                type="button"
+                className={styles.botaoSair}
+                onClick={handleSair}
+                role="menuitem"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                Sair
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

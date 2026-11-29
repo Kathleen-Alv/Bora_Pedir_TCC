@@ -1,6 +1,9 @@
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:http/http.dart' as http;
 
 import '../../cardapio/cardapio_page.dart';
 import '../../services/auth_storage.dart';
@@ -9,6 +12,7 @@ import '../../services/carrinho_service.dart';
 import '../../widgets/bottom_navigation.dart';
 import '../../widgets/modal_conta.dart';
 import '../inicio/componentes/banner_inicio.dart';
+import '../../pages/procurar/procurar.dart';
 
 class InicioPage extends StatefulWidget {
   final bool mostrarBoasVindas;
@@ -33,12 +37,19 @@ class _InicioPageState extends State<InicioPage> {
 
   int paginaAtual = 0;
 
-  // CONTADOR DO CARRINHO
   int quantidadeCarrinho = 0;
+
+  // =========================================================
+  // CONTROLE MANUAL DAS CATEGORIAS
+  // =========================================================
+
+  static const double larguraCategoria = 76;
+  static const double _espacoCategoria = 7;
 
   static const Color vermelho = Color(0xFFC8102E);
   static const Color fundo = Color(0xFFFFFFFF);
-  static const Color bege = Color(0xFFE9C38D);
+
+  final ScrollController _categoriaController = ScrollController();
 
   final List<Map<String, String>> categorias = [
     {'nome': 'Lanches', 'imagem': 'assets/categorias/lanche.jpe'},
@@ -47,8 +58,8 @@ class _InicioPageState extends State<InicioPage> {
     {'nome': 'Japonesa', 'imagem': 'assets/categorias/japones.jpe'},
     {'nome': 'Doces', 'imagem': 'assets/categorias/doces.jpe'},
     {'nome': 'Bebidas', 'imagem': 'assets/categorias/bebidas.jpe'},
-    {'nome': 'Salgados', 'imagem': 'assets/categorias/salgados.png'},
-    {'nome': 'Açaí', 'imagem': 'assets/categorias/acai.png'},
+    {'nome': 'Salgados', 'imagem': 'assets/categorias/salgado.jpg'},
+    {'nome': 'Açaí', 'imagem': 'assets/categorias/acai.jpg'},
   ];
 
   @override
@@ -62,6 +73,29 @@ class _InicioPageState extends State<InicioPage> {
     _verificarModalConta();
     _buscarComercios();
     _atualizarCarrinho();
+  }
+
+  @override
+  void dispose() {
+    _categoriaController.dispose();
+    super.dispose();
+  }
+
+  // =========================================================
+  // ARRASTE MANUAL DAS CATEGORIAS
+  // =========================================================
+
+  void _arrastarCategorias(DragUpdateDetails details) {
+    if (!_categoriaController.hasClients) return;
+
+    final position = _categoriaController.position;
+
+    final novoOffset = (position.pixels - details.delta.dx).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+
+    _categoriaController.jumpTo(novoOffset.toDouble());
   }
 
   // =========================================================
@@ -88,7 +122,6 @@ class _InicioPageState extends State<InicioPage> {
 
   Future<void> _abrirLojaDoCarrinho() async {
     try {
-      // Atualiza os dados para obter o comercio_id mais recente.
       await CarrinhoService.carregar();
 
       if (!mounted) return;
@@ -111,13 +144,14 @@ class _InicioPageState extends State<InicioPage> {
       if (comercioId == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Não foi possível identificar a loja do carrinho.'),
+            content: Text(
+              'Não foi possível identificar a loja do carrinho.',
+            ),
           ),
         );
         return;
       }
 
-      // Procura a loja na lista já carregada na tela inicial.
       Map<String, dynamic>? comercioEncontrado;
 
       for (final comercio in comercios) {
@@ -129,7 +163,6 @@ class _InicioPageState extends State<InicioPage> {
         }
       }
 
-      // Se a lista ainda não contém a loja, busca novamente na API.
       if (comercioEncontrado == null) {
         final dados = await ComercioService.buscarComercios();
 
@@ -155,13 +188,14 @@ class _InicioPageState extends State<InicioPage> {
       if (comercioEncontrado == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('A loja dos itens do carrinho não foi encontrada.'),
+            content: Text(
+              'A loja dos itens do carrinho não foi encontrada.',
+            ),
           ),
         );
         return;
       }
 
-      // Abre exatamente o cardápio do comércio vinculado ao carrinho.
       await _abrirCardapio(comercioEncontrado);
     } catch (e) {
       if (!mounted) return;
@@ -197,6 +231,21 @@ class _InicioPageState extends State<InicioPage> {
         carregandoComercios = false;
       });
     }
+  }
+
+  // =========================================================
+  // ABRIR PESQUISA DA CATEGORIA
+  // =========================================================
+
+  void _abrirPesquisaCategoria(String categoria) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PesquisarPage(
+          termoInicial: categoria,
+        ),
+      ),
+    );
   }
 
   // =========================================================
@@ -260,7 +309,6 @@ class _InicioPageState extends State<InicioPage> {
       ),
     );
 
-    // Atualiza o contador quando voltar do cardápio.
     await _atualizarCarrinho();
   }
 
@@ -286,38 +334,29 @@ class _InicioPageState extends State<InicioPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // CATEGORIAS
-
                         _construirCategorias(),
 
-                        // BANNER
+                        // BANNERS
 
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(13, 11, 13, 0),
-                          child: Column(
-                            children: [
-                              const BannerInicio(),
-
-                              const SizedBox(height: 7),
-
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  _indicadorBanner(true),
-                                  _indicadorBanner(false),
-                                  _indicadorBanner(false),
-                                  _indicadorBanner(false),
-                                  _indicadorBanner(false),
-                                ],
-                              ),
-                            ],
+                          padding: const EdgeInsets.fromLTRB(
+                            13,
+                            11,
+                            13,
+                            0,
                           ),
+                          child: const BannerInicio(),
                         ),
 
                         // COMÉRCIOS
 
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 19, 14, 0),
+                          padding: const EdgeInsets.fromLTRB(
+                            14,
+                            19,
+                            14,
+                            0,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -335,7 +374,17 @@ class _InicioPageState extends State<InicioPage> {
                                   ),
 
                                   GestureDetector(
-                                    onTap: () {},
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const PesquisarPage(
+                                            termoInicial: '',
+                                          ),
+                                        ),
+                                      );
+                                    },
                                     child: const Text(
                                       'Ver todos',
                                       style: TextStyle(
@@ -374,13 +423,36 @@ class _InicioPageState extends State<InicioPage> {
                                 )
                               else
                                 ...comercios.map((comercio) {
+                                  final int comercioId =
+                                      int.tryParse(
+                                        '${comercio['id'] ?? 0}',
+                                      ) ??
+                                      0;
+
+                                  bool? abertoInicial;
+
+                                  if (comercio.containsKey('aberto') &&
+                                      comercio['aberto'] != null) {
+                                    final val = comercio['aberto'];
+
+                                    abertoInicial = val == true ||
+                                        val == 1 ||
+                                        val.toString() == '1' ||
+                                        val.toString().toLowerCase() ==
+                                            'true';
+                                  }
+
                                   return Padding(
-                                    padding: const EdgeInsets.only(bottom: 9),
+                                    padding: const EdgeInsets.only(
+                                      bottom: 9,
+                                    ),
                                     child: _ComercioAberto(
+                                      comercioId: comercioId,
                                       nome: comercio['nome_comercio'] ?? '',
                                       categoria:
                                           comercio['categoria'] ?? '',
                                       logo: comercio['logo'] ?? '',
+                                      abertoInicial: abertoInicial,
                                       onTap: () {
                                         _abrirCardapio(comercio);
                                       },
@@ -394,8 +466,6 @@ class _InicioPageState extends State<InicioPage> {
                     ),
                   ),
                 ),
-
-                // NAVEGAÇÃO INFERIOR FIXA
 
                 BottomNavigation(
                   paginaAtual: paginaAtual,
@@ -484,8 +554,6 @@ class _InicioPageState extends State<InicioPage> {
           return Stack(
             alignment: Alignment.center,
             children: [
-              // LOGO CENTRALIZADA
-
               Center(
                 child: IgnorePointer(
                   child: Image.asset(
@@ -570,8 +638,6 @@ class _InicioPageState extends State<InicioPage> {
                           onTap: _abrirLojaDoCarrinho,
                         ),
 
-                        // CONTADOR DE ITENS
-
                         if (quantidadeCarrinho > 0)
                           Positioned(
                             right: -5,
@@ -616,7 +682,7 @@ class _InicioPageState extends State<InicioPage> {
   }
 
   // =============================================================
-  // BOTÕES DO CABEÇALHO - FUNDO BRANCO
+  // BOTÕES DO CABEÇALHO
   // =============================================================
 
   Widget _botaoCabecalho({
@@ -643,7 +709,7 @@ class _InicioPageState extends State<InicioPage> {
   }
 
   // =============================================================
-  // CATEGORIAS - LISTA HORIZONTAL DESLIZÁVEL
+  // CATEGORIAS - ARRASTE EXCLUSIVAMENTE MANUAL
   // =============================================================
 
   Widget _construirCategorias() {
@@ -672,44 +738,38 @@ class _InicioPageState extends State<InicioPage> {
 
           SizedBox(
             height: 66,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
-              padding: EdgeInsets.zero,
-              itemCount: categorias.length,
-              separatorBuilder: (context, index) {
-                return const SizedBox(width: 7);
-              },
-              itemBuilder: (context, index) {
-                final categoria = categorias[index];
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragUpdate: _arrastarCategorias,
+              onHorizontalDragEnd: (_) {},
+              child: ListView.separated(
+                controller: _categoriaController,
+                scrollDirection: Axis.horizontal,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                itemCount: categorias.length,
+                separatorBuilder: (context, index) {
+                  return const SizedBox(
+                    width: _espacoCategoria,
+                  );
+                },
+                itemBuilder: (context, index) {
+                  final categoria = categorias[index];
 
-                return _CategoriaCard(
-                  nome: categoria['nome']!,
-                  imagem: categoria['imagem']!,
-                );
-              },
+                  return _CategoriaCard(
+                    nome: categoria['nome']!,
+                    imagem: categoria['imagem']!,
+                    onTap: () {
+                      _abrirPesquisaCategoria(
+                        categoria['nome']!,
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // =============================================================
-  // INDICADORES DO BANNER
-  // =============================================================
-
-  Widget _indicadorBanner(bool ativo) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      margin: const EdgeInsets.symmetric(horizontal: 3),
-      width: ativo ? 16 : 5,
-      height: 4,
-      decoration: BoxDecoration(
-        color: ativo ? vermelho : const Color(0xFFD0D0D0),
-        borderRadius: BorderRadius.circular(10),
       ),
     );
   }
@@ -722,72 +782,79 @@ class _InicioPageState extends State<InicioPage> {
 class _CategoriaCard extends StatelessWidget {
   final String nome;
   final String imagem;
+  final VoidCallback onTap;
 
   const _CategoriaCard({
     required this.nome,
     required this.imagem,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 76,
-      child: ClipRRect(
+      width: _InicioPageState.larguraCategoria,
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(5),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              imagem,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  color: Colors.black,
-                  child: const Icon(
-                    Icons.restaurant,
-                    color: Colors.white54,
-                    size: 22,
-                  ),
-                );
-              },
-            ),
-
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Color(0x99000000),
-                  ],
-                ),
-              ),
-            ),
-
-            Positioned(
-              left: 3,
-              right: 3,
-              bottom: 4,
-              child: Text(
-                nome,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  shadows: [
-                    Shadow(
-                      color: Colors.black87,
-                      blurRadius: 4,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                imagem,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    color: Colors.black,
+                    child: const Icon(
+                      Icons.restaurant,
+                      color: Colors.white54,
+                      size: 22,
                     ),
-                  ],
+                  );
+                },
+              ),
+
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Color(0x99000000),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+
+              Positioned(
+                left: 3,
+                right: 3,
+                bottom: 4,
+                child: Text(
+                  nome,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    shadows: [
+                      Shadow(
+                        color: Colors.black87,
+                        blurRadius: 4,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -798,23 +865,74 @@ class _CategoriaCard extends StatelessWidget {
 // CARD DE COMÉRCIO
 // ===============================================================
 
-class _ComercioAberto extends StatelessWidget {
+class _ComercioAberto extends StatefulWidget {
+  final int comercioId;
   final String nome;
   final String categoria;
   final String logo;
+  final bool? abertoInicial;
   final VoidCallback onTap;
 
   const _ComercioAberto({
+    required this.comercioId,
     required this.nome,
     required this.categoria,
     required this.logo,
+    this.abertoInicial,
     required this.onTap,
   });
 
   @override
+  State<_ComercioAberto> createState() => _ComercioAbertoState();
+}
+
+class _ComercioAbertoState extends State<_ComercioAberto> {
+  // Assume aberto até a API confirmar se está fechado.
+  late bool _estaAberto;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _estaAberto = widget.abertoInicial ?? true;
+
+    _verificarStatusComercio();
+  }
+
+  Future<void> _verificarStatusComercio() async {
+    if (widget.comercioId <= 0) return;
+
+    try {
+      final uri = Uri.parse(
+        '${ComercioService.baseUrl}/api/comercios/${widget.comercioId}/status',
+      );
+
+      final response = await http.get(uri);
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+
+        if (data is Map && data.containsKey('aberto')) {
+          setState(() {
+            _estaAberto = data['aberto'] == true ||
+                data['aberto'] == 1 ||
+                data['aberto'].toString() == '1';
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint(
+        'Erro ao verificar status do comércio ${widget.comercioId}: $e',
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: widget.onTap,
       child: Container(
         width: double.infinity,
         height: 90,
@@ -824,7 +942,7 @@ class _ComercioAberto extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.045),
+              color: Colors.black.withValues(alpha: 0.045),
               blurRadius: 7,
               offset: const Offset(0, 2),
             ),
@@ -845,7 +963,7 @@ class _ComercioAberto extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    nome,
+                    widget.nome,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -858,7 +976,7 @@ class _ComercioAberto extends StatelessWidget {
                   const SizedBox(height: 5),
 
                   Text(
-                    categoria,
+                    widget.categoria,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -866,6 +984,20 @@ class _ComercioAberto extends StatelessWidget {
                       color: Color(0xFF777777),
                     ),
                   ),
+
+                  if (!_estaAberto) ...[
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Fechado',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFC8102E),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -886,13 +1018,13 @@ class _ComercioAberto extends StatelessWidget {
   // =============================================================
 
   Widget _construirLogo() {
-    if (logo.isEmpty) {
+    if (widget.logo.isEmpty) {
       return _logoErro();
     }
 
-    final url = '${ComercioService.baseUrl}$logo';
+    final url = '${ComercioService.baseUrl}${widget.logo}';
 
-    if (logo.toLowerCase().endsWith('.svg')) {
+    if (widget.logo.toLowerCase().endsWith('.svg')) {
       return SvgPicture.network(
         url,
         width: 74,

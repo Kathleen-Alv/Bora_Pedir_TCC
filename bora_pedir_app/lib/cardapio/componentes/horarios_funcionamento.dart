@@ -100,13 +100,9 @@ class HorariosFuncionamentoModal extends StatelessWidget {
   int? _resolverIndiceDia(dynamic diaValor) {
     if (diaValor == null) return null;
 
-    final texto = diaValor
-        .toString()
-        .trim()
-        .toUpperCase();
+    final texto = diaValor.toString().trim().toUpperCase();
 
     // Caso o banco/API retorne um número de 0 a 6.
-
     final comoNumero = int.tryParse(texto);
 
     if (comoNumero != null &&
@@ -116,7 +112,6 @@ class HorariosFuncionamentoModal extends StatelessWidget {
     }
 
     // Caso retorne o nome do dia.
-
     final idxTexto = _chavesDiasBanco.indexOf(texto);
 
     return idxTexto >= 0 ? idxTexto : null;
@@ -127,7 +122,9 @@ class HorariosFuncionamentoModal extends StatelessWidget {
   // =========================================================
 
   bool _verificarDiaAberto(dynamic valor) {
-    if (valor == null) return false;
+    // Se a API não enviar o campo 'aberto', a existência do registro
+    // na lista já indica que o dia tem expediente.
+    if (valor == null) return true;
 
     if (valor == true || valor == 1) {
       return true;
@@ -146,8 +143,7 @@ class HorariosFuncionamentoModal extends StatelessWidget {
 
   Map<String, dynamic> _buscarRegistroDia(int diaIndex) {
     for (final registro in horariosSemana) {
-      if (_resolverIndiceDia(registro['dia_semana']) ==
-          diaIndex) {
+      if (_resolverIndiceDia(registro['dia_semana']) == diaIndex) {
         return registro;
       }
     }
@@ -226,7 +222,7 @@ class HorariosFuncionamentoModal extends StatelessWidget {
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: const Color(0xFFBD1221)
-                          .withOpacity(0.1),
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
@@ -240,8 +236,7 @@ class HorariosFuncionamentoModal extends StatelessWidget {
 
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
                           'Horários de funcionamento',
@@ -265,9 +260,7 @@ class HorariosFuncionamentoModal extends StatelessWidget {
                     ),
                   ),
 
-                  // =================================================
                   // STATUS DA LOJA
-                  // =================================================
 
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -294,9 +287,7 @@ class HorariosFuncionamentoModal extends StatelessWidget {
                         const SizedBox(width: 4),
 
                         Text(
-                          lojaAberta
-                              ? 'Aberto'
-                              : 'Fechado',
+                          lojaAberta ? 'Aberto' : 'Fechado',
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -376,25 +367,17 @@ class HorariosFuncionamentoModal extends StatelessWidget {
                   final Map<String, dynamic> registro =
                       _buscarRegistroDia(diaIndex);
 
-                  final bool ehHoje =
-                      diaIndex == diaHoje;
+                  final bool ehHoje = diaIndex == diaHoje;
 
-                  final bool temHorario =
-                      _possuiHorario(registro);
+                  final bool temHorario = _possuiHorario(registro);
 
                   final String abertura =
-                      _formatarHora(
-                        registro['abertura'],
-                      );
+                      _formatarHora(registro['abertura']);
 
                   final String fechamento =
-                      _formatarHora(
-                        registro['fechamento'],
-                      );
+                      _formatarHora(registro['fechamento']);
 
-                  // =================================================
                   // CARD DO DIA
-                  // =================================================
 
                   return Container(
                     margin: const EdgeInsets.only(
@@ -412,15 +395,13 @@ class HorariosFuncionamentoModal extends StatelessWidget {
                       border: ehHoje
                           ? Border.all(
                               color: const Color(0xFF0AA879)
-                                  .withOpacity(0.35),
+                                  .withValues(alpha: 0.35),
                             )
                           : null,
                     ),
                     child: Row(
                       children: [
-                        // =================================================
                         // NOME DO DIA
-                        // =================================================
 
                         Expanded(
                           child: Row(
@@ -428,46 +409,36 @@ class HorariosFuncionamentoModal extends StatelessWidget {
                               Flexible(
                                 child: Text(
                                   _nomesDias[diaIndex],
-                                  overflow:
-                                      TextOverflow.ellipsis,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: ehHoje
                                         ? FontWeight.bold
                                         : FontWeight.w500,
-                                    color: const Color(
-                                      0xFF202622,
-                                    ),
+                                    color: const Color(0xFF202622),
                                   ),
                                 ),
                               ),
 
-                              // =================================================
                               // IDENTIFICAÇÃO DE HOJE
-                              // =================================================
 
                               if (ehHoje) ...[
                                 const SizedBox(width: 8),
 
                                 Container(
-                                  padding:
-                                      const EdgeInsets.symmetric(
+                                  padding: const EdgeInsets.symmetric(
                                     horizontal: 7,
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(
-                                      0xFF0AA879,
-                                    ),
-                                    borderRadius:
-                                        BorderRadius.circular(6),
+                                    color: const Color(0xFF0AA879),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: const Text(
                                     'Hoje',
                                     style: TextStyle(
                                       fontSize: 10,
-                                      fontWeight:
-                                          FontWeight.bold,
+                                      fontWeight: FontWeight.bold,
                                       color: Colors.white,
                                     ),
                                   ),
@@ -479,9 +450,7 @@ class HorariosFuncionamentoModal extends StatelessWidget {
 
                         const SizedBox(width: 8),
 
-                        // =================================================
                         // HORÁRIO OU FECHADO
-                        // =================================================
 
                         Flexible(
                           child: Text(
@@ -490,8 +459,7 @@ class HorariosFuncionamentoModal extends StatelessWidget {
                                 : 'Fechado',
                             textAlign: TextAlign.end,
                             maxLines: 1,
-                            overflow:
-                                TextOverflow.ellipsis,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: ehHoje

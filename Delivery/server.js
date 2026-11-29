@@ -49,6 +49,9 @@ import cardapioRoutes
 import cadastroClienteRoutes
   from './src/api/routes/cadastroCliente.routes.js';
 
+import clienteRoutes
+  from './src/api/routes/cliente.routes.js';
+
 import loginClienteRoutes
   from './src/api/routes/loginCliente.routes.js';
 
@@ -73,6 +76,10 @@ import cepRoutes
 import entregaRoutes
   from './src/api/routes/entrega.routes.js';
 
+import buscaRoutes
+  from './src/api/routes/busca.routes.js';
+
+
 // ================================================================
 // APLICAÇÃO
 // ================================================================
@@ -80,6 +87,7 @@ import entregaRoutes
 const app = express();
 
 const PORT = process.env.PORT || 3000;
+
 
 // ================================================================
 // MIDDLEWARES GERAIS
@@ -92,6 +100,7 @@ app.use(express.json());
 app.use(express.urlencoded({
   extended: true
 }));
+
 
 // ================================================================
 // ARQUIVOS ESTÁTICOS
@@ -108,9 +117,11 @@ app.use(
   )
 );
 
+
 // ================================================================
 // REGISTRO DE ROTAS
 // ================================================================
+
 
 // ------------------------------------------------
 // Cadastro e gestão de entregadores
@@ -121,6 +132,7 @@ app.use(
   cadastroEntregadorRoutes
 );
 
+
 // ------------------------------------------------
 // Cadastro de comércio
 // ------------------------------------------------
@@ -129,6 +141,7 @@ app.use(
   '/api/comercios',
   cadastroComercioRoutes
 );
+
 
 // ------------------------------------------------
 // Administração
@@ -139,6 +152,7 @@ app.use(
   adminRoutes
 );
 
+
 // ------------------------------------------------
 // Emails
 // ------------------------------------------------
@@ -147,6 +161,7 @@ app.use(
   '/api/email',
   emailRoutes
 );
+
 
 // ------------------------------------------------
 // Login de comércio
@@ -157,6 +172,7 @@ app.use(
   loginComercioRoutes
 );
 
+
 // ------------------------------------------------
 // Recuperação de senha
 // ------------------------------------------------
@@ -165,6 +181,7 @@ app.use(
   '/api/recuperacao-senha',
   recuperacaoSenhaRoutes
 );
+
 
 // ------------------------------------------------
 // Gerenciamento do comércio
@@ -175,6 +192,7 @@ app.use(
   comercioRoutes
 );
 
+
 // ------------------------------------------------
 // Cardápio
 // ------------------------------------------------
@@ -184,14 +202,28 @@ app.use(
   cardapioRoutes
 );
 
-// ------------------------------------------------
-// Cadastro e gestão de clientes
-// ------------------------------------------------
+
+// ================================================================
+// CLIENTES
+// ================================================================
+
+// Cadastro de clientes
+// Mantém as rotas já existentes de cadastro.
 
 app.use(
   '/api/clientes',
   cadastroClienteRoutes
 );
+
+// Atualização de dados pessoais e foto
+// PUT   /api/clientes/:id
+// PATCH /api/clientes/:id/foto
+
+app.use(
+  '/api/clientes',
+  clienteRoutes
+);
+
 
 // ------------------------------------------------
 // Login do cliente
@@ -202,6 +234,7 @@ app.use(
   loginClienteRoutes
 );
 
+
 // ------------------------------------------------
 // Perfil
 // ------------------------------------------------
@@ -210,6 +243,7 @@ app.use(
   '/api/perfil',
   perfilRoutes
 );
+
 
 // ------------------------------------------------
 // Carrinho de compras
@@ -220,6 +254,7 @@ app.use(
   carrinhoRoutes
 );
 
+
 // ------------------------------------------------
 // Endereços dos clientes
 // ------------------------------------------------
@@ -228,6 +263,7 @@ app.use(
   '/api/enderecos-clientes',
   enderecosClientesRoutes
 );
+
 
 // ================================================================
 // PEDIDOS, AVALIAÇÕES E FOTOS
@@ -259,6 +295,7 @@ app.use(
   pedidoRoutes
 );
 
+
 // ------------------------------------------------
 // Entregas do entregador
 // ------------------------------------------------
@@ -267,6 +304,7 @@ app.use(
   '/api/entregas',
   entregaRoutes
 );
+
 
 // ------------------------------------------------
 // Chat entre clientes e comércios
@@ -277,6 +315,7 @@ app.use(
   chatRoutes
 );
 
+
 // ------------------------------------------------
 // Login do entregador
 // ------------------------------------------------
@@ -286,6 +325,7 @@ app.use(
   loginEntregadorRoutes
 );
 
+
 // ------------------------------------------------
 // Consulta de CEP
 // ------------------------------------------------
@@ -294,6 +334,17 @@ app.use(
   '/api/cep',
   cepRoutes
 );
+
+
+// ------------------------------------------------
+// Busca
+// ------------------------------------------------
+
+app.use(
+  '/api/busca',
+  buscaRoutes
+);
+
 
 // ================================================================
 // TESTE DA API
@@ -305,6 +356,7 @@ app.get('/', (req, res) => {
     message: 'API Bora Pedir funcionando!'
   });
 });
+
 
 // ================================================================
 // ROTA NÃO ENCONTRADA
@@ -321,6 +373,7 @@ app.use((req, res) => {
     rota: req.originalUrl
   });
 });
+
 
 // ================================================================
 // TRATAMENTO GLOBAL DE ERROS
@@ -339,6 +392,7 @@ app.use((erro, req, res, next) => {
   });
 });
 
+
 // ================================================================
 // INICIAR SERVIDOR
 // ================================================================
@@ -348,11 +402,19 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log('==============================================');
   console.log('       API BORA PEDIR INICIADA');
   console.log('==============================================');
+
   console.log(`Servidor: http://localhost:${PORT}`);
+
   console.log(`Pedidos: http://localhost:${PORT}/api/pedidos`);
+
   console.log(
     `Avaliações públicas: http://localhost:${PORT}/api/pedidos/comercio/1/avaliacoes`
   );
+
+  console.log(
+    `Clientes: http://localhost:${PORT}/api/clientes`
+  );
+
   console.log('==============================================');
   console.log('');
 });

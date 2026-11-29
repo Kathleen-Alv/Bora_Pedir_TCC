@@ -8,6 +8,9 @@ environment:
   sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
+
+  flutter_local_notifications: ^18.0.1
+  workmanager: ^0.5.2
   
   
 

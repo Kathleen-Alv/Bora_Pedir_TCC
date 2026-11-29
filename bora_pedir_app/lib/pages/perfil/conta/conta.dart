@@ -1,10 +1,15 @@
+
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../../../services/auth_storage.dart';
 import '../../inicio/inicio.dart';
+import '../../../pages/perfil/historico_pedidos/historico_pedidos.dart';
+import '../../../pages/perfil/conta/componentes/meus_enderecos.dart';
+import '../../../pages/perfil/conta/componentes/meus_dados.dart';
 
 class ContaPage extends StatefulWidget {
   const ContaPage({super.key});
@@ -30,7 +35,6 @@ class _ContaPageState extends State<ContaPage> {
 
   final ImagePicker _picker = ImagePicker();
 
-  // URL Base apontando para o prefixo /api configurado no seu server.js
   static const String baseUrl = 'http://localhost:3000';
 
   @override
@@ -59,10 +63,12 @@ class _ContaPageState extends State<ContaPage> {
   }
 
   // ============================================================
-  // UPLOAD DA FOTO (COMPATÍVEL COM WEB E MOBILE)
+  // UPLOAD DA FOTO
   // ============================================================
 
   Future<void> _selecionarEEnviarFoto() async {
+    if (enviandoFoto) return;
+
     final idAtual = clienteId;
 
     if (idAtual == null) {
@@ -82,19 +88,20 @@ class _ContaPageState extends State<ContaPage> {
 
     if (imagemSelecionada == null) return;
 
+    if (!mounted) return;
+
     setState(() => enviandoFoto = true);
 
     try {
-      // Constrói a URL dinamicamente dentro do método usando a rota registrada no Express (/api/clientes/:id/foto)
       final uri = Uri.parse('$baseUrl/api/clientes/$idAtual/foto');
       final request = http.MultipartRequest('PATCH', uri);
 
       final token = await AuthStorage.getToken();
+
       if (token != null && token.isNotEmpty) {
         request.headers['Authorization'] = 'Bearer $token';
       }
 
-      // Lê os bytes para funcionar na Web sem usar o pacote dart:io
       final bytes = await imagemSelecionada.readAsBytes();
 
       request.files.add(
@@ -115,6 +122,8 @@ class _ContaPageState extends State<ContaPage> {
         if (novoCaminhoFoto != null) {
           await AuthStorage.salvarFoto(novoCaminhoFoto);
 
+          if (!mounted) return;
+
           setState(() {
             fotoUrl =
                 '$novoCaminhoFoto?v=${DateTime.now().millisecondsSinceEpoch}';
@@ -123,15 +132,21 @@ class _ContaPageState extends State<ContaPage> {
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Foto de perfil atualizada!')),
+            const SnackBar(
+              content: Text('Foto de perfil atualizada!'),
+            ),
           );
         }
       } else {
         debugPrint('Erro API (${response.statusCode}): $responseBody');
-        throw Exception('Erro na API (${response.statusCode}): $responseBody');
+
+        throw Exception(
+          'Erro na API (${response.statusCode}): $responseBody',
+        );
       }
     } catch (e) {
       debugPrint('Erro detalhado ao enviar foto: $e');
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -141,9 +156,59 @@ class _ContaPageState extends State<ContaPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => enviandoFoto = false);
+      if (mounted) {
+        setState(() => enviandoFoto = false);
+      }
     }
   }
+
+  // ============================================================
+  // NAVEGAR PARA MEUS DADOS
+  // ============================================================
+
+  Future<void> _abrirMeusDados() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const MeusDadosPage(),
+      ),
+    );
+
+    // Atualiza as informações do cartão ao voltar da edição.
+    if (!mounted) return;
+
+    await _carregarDados();
+  }
+
+  // ============================================================
+  // NAVEGAR PARA HISTÓRICO DE PEDIDOS
+  // ============================================================
+
+  void _abrirHistoricoPedidos() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const HistoricoPedidoPage(),
+      ),
+    );
+  }
+
+  // ============================================================
+  // NAVEGAR PARA MEUS ENDEREÇOS
+  // ============================================================
+
+  void _abrirMeusEnderecos() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const MeusEnderecosPage(),
+      ),
+    );
+  }
+
+  // ============================================================
+  // CONSTRUIR TELA
+  // ============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -174,49 +239,45 @@ class _ContaPageState extends State<ContaPage> {
               child: Column(
                 children: [
                   _cartaoPerfil(),
+
                   const SizedBox(height: 22),
+
                   _opcao(
                     icone: Icons.person_outline,
                     titulo: 'Meus dados',
                     subtitulo: 'Nome, telefone e informações pessoais',
-                    onTap: () {},
+                    onTap: _abrirMeusDados,
                   ),
+
                   const SizedBox(height: 10),
+
                   _opcao(
                     icone: Icons.location_on_outlined,
                     titulo: 'Meus endereços',
                     subtitulo: 'Gerencie seus endereços de entrega',
-                    onTap: () {},
+                    onTap: _abrirMeusEnderecos,
                   ),
+
                   const SizedBox(height: 10),
+
                   _opcao(
                     icone: Icons.receipt_long_outlined,
                     titulo: 'Meus pedidos',
                     subtitulo: 'Consulte seus pedidos realizados',
-                    onTap: () {},
+                    onTap: _abrirHistoricoPedidos,
                   ),
-                  const SizedBox(height: 10),
-                  _opcao(
-                    icone: Icons.favorite_border,
-                    titulo: 'Favoritos',
-                    subtitulo: 'Veja seus comércios favoritos',
-                    onTap: () {},
-                  ),
-                  const SizedBox(height: 10),
-                  _opcao(
-                    icone: Icons.settings_outlined,
-                    titulo: 'Configurações',
-                    subtitulo: 'Preferências e configurações da conta',
-                    onTap: () {},
-                  ),
+
                   const SizedBox(height: 24),
+
                   SizedBox(
                     width: double.infinity,
                     height: 47,
                     child: OutlinedButton.icon(
                       onPressed: () async {
                         await AuthStorage.sair();
+
                         if (!mounted) return;
+
                         Navigator.pushAndRemoveUntil(
                           context,
                           MaterialPageRoute(
@@ -242,6 +303,7 @@ class _ContaPageState extends State<ContaPage> {
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 18),
                 ],
               ),
@@ -249,226 +311,266 @@ class _ContaPageState extends State<ContaPage> {
     );
   }
 
-  // ================================================================
-  // CARTÃO DE PERFIL COM FOTO DE FUNDO E GRADIENTE
-  // ================================================================
+  // ============================================================
+  // CARTÃO DE PERFIL
+  // ============================================================
 
   Widget _cartaoPerfil() {
     String? urlCompletaFoto;
+
     if (fotoUrl != null && fotoUrl!.isNotEmpty) {
       urlCompletaFoto = fotoUrl!.startsWith('http')
           ? fotoUrl
           : '$baseUrl${fotoUrl!.startsWith('/') ? '' : '/'}$fotoUrl';
     }
 
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      height: 140,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: const Color(0xFFF0F0F0),
-          width: 0.7,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 13,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+      height: 390,
       child: Stack(
         children: [
-          if (urlCompletaFoto != null)
-            Positioned.fill(
-              child: Image.network(
-                urlCompletaFoto,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(color: Colors.white);
-                },
-              ),
-            ),
-          Positioned.fill(
+          Positioned(
+            top: 0,
+            left: 9,
+            right: 0,
+            bottom: 9,
             child: Container(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: urlCompletaFoto != null
-                      ? [
-                          Colors.black.withOpacity(0.25),
-                          Colors.black.withOpacity(0.85),
-                        ]
-                      : [
-                          Colors.white,
-                          Colors.white,
-                        ],
+                color: const Color(0xFFE5E5E5),
+                borderRadius: BorderRadius.circular(27),
+                border: Border.all(
+                  color: const Color(0xFFD8D8D8),
+                  width: 1,
                 ),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                GestureDetector(
-                  onTap: enviandoFoto ? null : _selecionarEEnviarFoto,
-                  child: SizedBox(
-                    width: 75,
-                    height: 75,
-                    child: Stack(
+
+          Positioned(
+            top: 9,
+            left: 0,
+            right: 9,
+            bottom: 0,
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: const Color(0xFF292929),
+                borderRadius: BorderRadius.circular(25),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.12),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.15),
+                    blurRadius: 15,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (urlCompletaFoto != null)
+                    Image.network(
+                      urlCompletaFoto,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return _fundoPadrao();
+                      },
+                    )
+                  else
+                    _fundoPadrao(),
+
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0.35, 0.65, 1.0],
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withOpacity(0.35),
+                            Colors.black.withOpacity(0.92),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 17,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 75,
-                          height: 75,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFDE8EC),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white,
-                              width: 2,
-                            ),
-                          ),
-                          child: ClipOval(
-                            child: enviandoFoto
-                                ? const Center(
-                                    child: CircularProgressIndicator(
-                                      color: vermelho,
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : urlCompletaFoto != null
-                                    ? Image.network(
-                                        urlCompletaFoto,
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) {
-                                          return const Icon(
-                                            Icons.person_outline_rounded,
-                                            size: 40,
-                                            color: vermelho,
-                                          );
-                                        },
-                                      )
-                                    : const Icon(
-                                        Icons.person_outline_rounded,
-                                        size: 40,
-                                        color: vermelho,
-                                      ),
+                        Text(
+                          nome.isNotEmpty ? nome : 'Nome da pessoa',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: vermelho,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 1.5,
+
+                        const SizedBox(height: 8),
+
+                        _informacaoPerfil(
+                          icone: Icons.email_outlined,
+                          texto: email.isNotEmpty
+                              ? email
+                              : 'E-mail não informado',
+                        ),
+
+                        const SizedBox(height: 6),
+
+                        _informacaoPerfil(
+                          icone: Icons.phone_outlined,
+                          texto: telefone.isNotEmpty
+                              ? telefone
+                              : 'Telefone não informado',
+                        ),
+
+                        const SizedBox(height: 13),
+
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: enviandoFoto
+                                  ? null
+                                  : _selecionarEEnviarFoto,
+                              borderRadius: BorderRadius.circular(30),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 15,
+                                  vertical: 9,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.17),
+                                  borderRadius: BorderRadius.circular(30),
+                                  border: Border.all(
+                                    color: Colors.white.withOpacity(0.3),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (enviandoFoto)
+                                      const SizedBox(
+                                        width: 15,
+                                        height: 15,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    else
+                                      const Icon(
+                                        Icons.camera_alt_outlined,
+                                        color: Colors.white,
+                                        size: 15,
+                                      ),
+
+                                    const SizedBox(width: 7),
+
+                                    Text(
+                                      enviandoFoto
+                                          ? 'Enviando foto...'
+                                          : 'Alterar foto',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            child: Icon(
-                              urlCompletaFoto != null ? Icons.edit : Icons.add,
-                              color: Colors.white,
-                              size: 14,
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 15),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        nome.isNotEmpty ? nome : 'Nome da pessoa',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: urlCompletaFoto != null
-                              ? Colors.white
-                              : textoPrincipal,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.email_outlined,
-                            size: 13,
-                            color: urlCompletaFoto != null
-                                ? Colors.white70
-                                : textoSecundario,
-                          ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              email.isNotEmpty ? email : 'E-mail não informado',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: urlCompletaFoto != null
-                                    ? Colors.white70
-                                    : textoSecundario,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.phone_outlined,
-                            size: 13,
-                            color: urlCompletaFoto != null
-                                ? Colors.white70
-                                : textoSecundario,
-                          ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              telefone.isNotEmpty
-                                  ? telefone
-                                  : 'Telefone não informado',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: urlCompletaFoto != null
-                                    ? Colors.white70
-                                    : textoSecundario,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
       ),
     );
   }
+
+  // ============================================================
+  // INFORMAÇÕES DO PERFIL
+  // ============================================================
+
+  Widget _informacaoPerfil({
+    required IconData icone,
+    required String texto,
+  }) {
+    return Row(
+      children: [
+        Icon(
+          icone,
+          color: Colors.white70,
+          size: 14,
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            texto,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ============================================================
+  // FUNDO NEUTRO QUANDO NÃO EXISTE FOTO
+  // ============================================================
+
+  Widget _fundoPadrao() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF555555),
+            Color(0xFF303030),
+            Color(0xFF171717),
+          ],
+        ),
+      ),
+      child: const Center(
+        child: Icon(
+          Icons.person_outline_rounded,
+          color: Colors.white70,
+          size: 100,
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // OPÇÕES DA CONTA
+  // ============================================================
 
   Widget _opcao({
     required IconData icone,
@@ -503,9 +605,15 @@ class _ContaPageState extends State<ContaPage> {
                   color: Color(0xFFFDE8EC),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icone, color: vermelho, size: 21),
+                child: Icon(
+                  icone,
+                  color: vermelho,
+                  size: 21,
+                ),
               ),
+
               const SizedBox(width: 13),
+
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -518,7 +626,9 @@ class _ContaPageState extends State<ContaPage> {
                         color: textoPrincipal,
                       ),
                     ),
+
                     const SizedBox(height: 3),
+
                     Text(
                       subtitulo,
                       style: const TextStyle(
@@ -529,6 +639,7 @@ class _ContaPageState extends State<ContaPage> {
                   ],
                 ),
               ),
+
               const Icon(
                 Icons.chevron_right,
                 color: Color(0xFF999999),

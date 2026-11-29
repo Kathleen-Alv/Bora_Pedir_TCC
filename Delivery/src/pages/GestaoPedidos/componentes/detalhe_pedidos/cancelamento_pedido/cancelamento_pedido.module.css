@@ -1,0 +1,449 @@
+/* =========================================================
+   ETIQUETA NO CABEÇALHO DO PEDIDO CANCELADO
+========================================================= */
+
+.etiquetaCanceladoTopo {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid #f2b8be;
+  border-radius: 99px;
+  color: #ffffff;
+  background: #bd1221;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+/* =========================================================
+   BANNER DE MOTIVO DO CANCELAMENTO NOS DETALHES
+========================================================= */
+
+.bannerCancelamento {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 15px;
+  border: 1.5px solid #f2b8be;
+  border-radius: 10px;
+  background: #fdebec;
+}
+
+.bannerCancelamentoIcone {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #ffffff;
+  background: #bd1221;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.bannerCancelamentoConteudo {
+  flex: 1;
+  min-width: 0;
+}
+
+.bannerCancelamentoTopo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bannerCancelamentoTopo strong {
+  color: #8f0d19;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.bannerCancelamentoSelo {
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: #8f0d19;
+  background: #f9d0d4;
+  font-size: 10.5px;
+  font-weight: 850;
+  letter-spacing: 0.4px;
+}
+
+.bannerCancelamentoConteudo p {
+  margin: 5px 0 0;
+  color: #5c1920;
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================================
+   MODAL DE CONFIRMAÇÃO DE CANCELAMENTO (COMÉRCIO)
+========================================================= */
+
+.cancelarOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 19, 0.55);
+  box-sizing: border-box;
+}
+
+.cancelarModal {
+  width: 100%;
+  max-width: 460px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.22);
+  animation: subirModalSuave 0.2s ease-out;
+}
+
+.cancelarModalTopo {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0dfe1;
+  background: #fffafa;
+}
+
+.cancelarEyebrow {
+  display: block;
+  color: #bd1221;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.9px;
+}
+
+.cancelarModalTopo h4 {
+  margin: 3px 0 0;
+  color: #202b31;
+  font-size: 17px;
+  font-weight: 850;
+}
+
+.cancelarModalTopo button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  color: #555;
+  background: #f1f1f1;
+  font-size: 20px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.cancelarModalTopo button:hover:not(:disabled) {
+  background: #e5e5e5;
+}
+
+.cancelarModalCorpo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 20px;
+  overflow-y: auto;
+}
+
+.cancelarDescricao {
+  margin: 0;
+  color: #53635b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cancelarOpcoesLista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cancelarOpcaoItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid #e1e8e4;
+  border-radius: 9px;
+  color: #25352d;
+  background: #fbfdfc;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.cancelarOpcaoItem:hover:not(:disabled) {
+  border-color: #d8a6ab;
+  background: #fffafa;
+}
+
+.cancelarOpcaoItemAtiva {
+  border-color: #bd1221;
+  color: #9c0e1b;
+  background: #fdebec;
+}
+
+.cancelarOpcaoItem:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.cancelarRadioCirculo {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #9aa8a0;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.cancelarOpcaoItemAtiva .cancelarRadioCirculo {
+  border-color: #bd1221;
+}
+
+.cancelarRadioCirculo i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #bd1221;
+}
+
+.cancelarCampoLivre {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.cancelarLabel {
+  color: #25352d;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.cancelarTextarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid #d5e0da;
+  border-radius: 8px;
+  color: #202b31;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease;
+}
+
+.cancelarTextarea:focus {
+  outline: none;
+  border-color: #bd1221;
+}
+
+.cancelarErro {
+  margin: 0;
+  color: #bd1221;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.cancelarModalAcoes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.cancelarBtnSecundario,
+.cancelarBtnConfirmar {
+  height: 40px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.cancelarBtnSecundario {
+  color: #46544d;
+  background: #eef2f0;
+}
+
+.cancelarBtnSecundario:hover:not(:disabled) {
+  background: #e1e7e4;
+}
+
+.cancelarBtnConfirmar {
+  color: #ffffff;
+  background: #bd1221;
+}
+
+.cancelarBtnConfirmar:hover:not(:disabled) {
+  background: #9c0e1b;
+}
+
+.cancelarBtnSecundario:disabled,
+.cancelarBtnConfirmar:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* =========================================================
+   MODAL GLOBAL DE ALERTA: CLIENTE CANCELOU O PEDIDO
+========================================================= */
+
+.alertaClienteOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 19, 0.65);
+  box-sizing: border-box;
+}
+
+.alertaClienteModal {
+  width: 100%;
+  max-width: 450px;
+  overflow: hidden;
+  border: 2px solid #bd1221;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+  animation: subirModalSuave 0.22s ease-out;
+}
+
+.alertaClienteTopo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  color: #ffffff;
+  background: #bd1221;
+}
+
+.alertaClienteBadge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 850;
+  letter-spacing: 0.6px;
+}
+
+.alertaClienteTopo button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.alertaClienteTopo button:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.alertaClienteCorpo {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 20px;
+}
+
+.alertaClienteCorpo h4 {
+  margin: 0;
+  color: #202b31;
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.alertaClienteSubtitulo {
+  margin: 0;
+  color: #4d5c55;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.alertaClienteMotivoBox {
+  padding: 12px 14px;
+  border: 1.5px solid #f2b8be;
+  border-radius: 10px;
+  background: #fdebec;
+}
+
+.alertaClienteMotivoBox span {
+  display: block;
+  color: #8f0d19;
+  font-size: 10.5px;
+  font-weight: 850;
+  letter-spacing: 0.6px;
+}
+
+.alertaClienteMotivoBox p {
+  margin: 5px 0 0;
+  color: #3a1216;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.alertaClienteAcoes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+@keyframes subirModalSuave {
+  from {
+    opacity: 0;
+    transform: translateY(25px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

@@ -1,8 +1,7 @@
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import styles from "./pedidos.module.css";
 
-export type StatusPedido = "novo" | "preparo" | "pronto";
+export type StatusPedido = "novo" | "preparo" | "pronto" | "cancelado";
 
 export type ItemPedido = {
   quantidade: number;
@@ -28,28 +27,59 @@ export type Pedido = {
   total: number;
   preparo: number;
   observacao?: string;
-
-  // Código gerado pelo backend quando o pedido fica PRONTO.
-  // É o código que o comércio fornece ao entregador.
   codigoRetirada?: string | null;
+  motivoCancelamento?: string | null;
+  canceladoPor?: "CLIENTE" | "COMERCIO" | string | null;
 };
 
 interface ColunaPedidosProps {
   pedidos: Pedido[];
   pedidoSelecionadoId: string | null;
+  idsPedidosComChat?: (string | number)[];
+  onMarcarChatPedidoVisto?: (id: string) => void;
   onSelecionarPedido: (id: string) => void;
   onAlterarStatus: (id: string, novoStatus: StatusPedido) => void;
   onRecusarPedido: (id: string) => void;
 }
 
+const STORAGE_KEY_CANCELADOS_OCULTOS = "pedidos_cancelados_ocultos";
+
 export function ColunaPedidos({
   pedidos,
   pedidoSelecionadoId,
+  idsPedidosComChat = [],
+  onMarcarChatPedidoVisto,
   onSelecionarPedido,
   onAlterarStatus,
   onRecusarPedido,
 }: ColunaPedidosProps) {
   const [aviso, setAviso] = useState("");
+
+  const [canceladosOcultos, setCanceladosOcultos] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const salvo = window.localStorage.getItem(STORAGE_KEY_CANCELADOS_OCULTOS);
+      return salvo ? JSON.parse(salvo) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY_CANCELADOS_OCULTOS,
+        JSON.stringify(canceladosOcultos)
+      );
+    } catch {
+      // Ignora erro caso o storage esteja bloqueado
+    }
+  }, [canceladosOcultos]);
+
+  const handleSelecionarCard = (id: string) => {
+    onMarcarChatPedidoVisto?.(id);
+    onSelecionarPedido(id);
+  };
 
   const handleAceitar = (id: string) => {
     onAlterarStatus(id, "preparo");
@@ -66,22 +96,65 @@ export function ColunaPedidos({
     setAviso(`Pedido #${id} marcado como pronto.`);
   };
 
+  const handleLimparCancelados = (idsCancelados: string[]) => {
+    setCanceladosOcultos((prev) =>
+      Array.from(new Set([...prev, ...idsCancelados]))
+    );
+    setAviso("Pedidos cancelados ocultados desta visualização.");
+  };
+
+  const pedidoTemChatChamando = (pedidoId: string) => {
+    return idsPedidosComChat.some(
+      (id) => String(id).trim() === String(pedidoId).trim()
+    );
+  };
+
+  const renderBadgeChatChamando = (pedidoId: string) => {
+    if (!pedidoTemChatChamando(pedidoId)) return null;
+
+    return (
+      <span
+        title="O cliente enviou uma mensagem neste pedido"
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "5px",
+          padding: "3px 9px",
+          borderRadius: "999px",
+          backgroundColor: "#BD1221",
+          color: "#FFFFFF",
+          fontSize: "11px",
+          fontWeight: 700,
+          lineHeight: 1.2,
+          marginTop: "6px",
+          boxShadow: "0 2px 6px rgba(189, 18, 33, 0.3)",
+        }}
+      >
+        <span aria-hidden="true">💬</span>
+        <span>Chat chamando</span>
+      </span>
+    );
+  };
+
   const statusList: StatusPedido[] = [
     "novo",
     "preparo",
     "pronto",
+    "cancelado",
   ];
 
   const nomesStatus: Record<StatusPedido, string> = {
     novo: "Novos",
     preparo: "Em preparo",
     pronto: "Prontos",
+    cancelado: "Cancelados",
   };
 
   const classePonto: Record<StatusPedido, string> = {
     novo: styles.pontoNovo,
     preparo: styles.pontoPreparo,
     pronto: styles.pontoPronto,
+    cancelado: styles.pontoCancelado,
   };
 
   /* =====================================================
@@ -93,6 +166,7 @@ export function ColunaPedidos({
       (acc, item) => acc + item.quantidade,
       0
     );
+    const temChat = pedidoTemChatChamando(pedido.id);
 
     return (
       <article
@@ -102,11 +176,19 @@ export function ColunaPedidos({
             ? styles.pedidoSelecionado
             : ""
         }`}
+        style={
+          temChat
+            ? {
+                border: "1.5px solid #BD1221",
+                boxShadow: "0 4px 14px rgba(189, 18, 33, 0.14)",
+              }
+            : undefined
+        }
       >
         <button
           type="button"
           className={styles.pedidoNovoConteudo}
-          onClick={() => onSelecionarPedido(pedido.id)}
+          onClick={() => handleSelecionarCard(pedido.id)}
           aria-label={`Ver pedido ${pedido.id}`}
         >
           <div className={styles.pedidoNovoTopo}>
@@ -122,6 +204,8 @@ export function ColunaPedidos({
           <div className={styles.pedidoNovoCliente}>
             <strong>{pedido.cliente}</strong>
           </div>
+
+          {renderBadgeChatChamando(pedido.id)}
         </button>
 
         <div className={styles.pedidoNovoAcoes}>
@@ -155,6 +239,7 @@ export function ColunaPedidos({
       (acc, item) => acc + item.quantidade,
       0
     );
+    const temChat = pedidoTemChatChamando(pedido.id);
 
     return (
       <article
@@ -164,11 +249,19 @@ export function ColunaPedidos({
             ? styles.pedidoSelecionado
             : ""
         }`}
+        style={
+          temChat
+            ? {
+                border: "1.5px solid #BD1221",
+                boxShadow: "0 4px 14px rgba(189, 18, 33, 0.14)",
+              }
+            : undefined
+        }
       >
         <button
           type="button"
           className={styles.pedidoPreparoConteudo}
-          onClick={() => onSelecionarPedido(pedido.id)}
+          onClick={() => handleSelecionarCard(pedido.id)}
           aria-label={`Ver pedido ${pedido.id}`}
         >
           <div className={styles.pedidoPreparoTopo}>
@@ -184,6 +277,8 @@ export function ColunaPedidos({
           <div className={styles.pedidoPreparoCliente}>
             <strong>{pedido.cliente}</strong>
           </div>
+
+          {renderBadgeChatChamando(pedido.id)}
         </button>
 
         <button
@@ -207,6 +302,7 @@ export function ColunaPedidos({
       (acc, item) => acc + item.quantidade,
       0
     );
+    const temChat = pedidoTemChatChamando(pedido.id);
 
     return (
       <article
@@ -216,11 +312,19 @@ export function ColunaPedidos({
             ? styles.pedidoSelecionado
             : ""
         }`}
+        style={
+          temChat
+            ? {
+                border: "1.5px solid #BD1221",
+                boxShadow: "0 4px 14px rgba(189, 18, 33, 0.14)",
+              }
+            : undefined
+        }
       >
         <button
           type="button"
           className={styles.pedidoProntoConteudo}
-          onClick={() => onSelecionarPedido(pedido.id)}
+          onClick={() => handleSelecionarCard(pedido.id)}
           aria-label={`Ver pedido ${pedido.id}`}
         >
           <div className={styles.pedidoProntoTopo}>
@@ -236,6 +340,8 @@ export function ColunaPedidos({
           <div className={styles.pedidoProntoCliente}>
             <strong>{pedido.cliente}</strong>
           </div>
+
+          {renderBadgeChatChamando(pedido.id)}
         </button>
 
         <div className={styles.pedidoProntoEtiqueta}>
@@ -263,6 +369,75 @@ export function ColunaPedidos({
   };
 
   /* =====================================================
+     CARD — PEDIDO CANCELADO
+  ===================================================== */
+
+  const renderPedidoCancelado = (pedido: Pedido) => {
+    const totalItens = pedido.itens.reduce(
+      (acc, item) => acc + item.quantidade,
+      0
+    );
+    const temChat = pedidoTemChatChamando(pedido.id);
+
+    const autorRaw = (pedido.canceladoPor ?? "").trim().toUpperCase();
+    const origemLabel =
+      autorRaw === "CLIENTE"
+        ? "Cancelado pelo cliente"
+        : autorRaw === "COMERCIO" || autorRaw === "COMÉRCIO"
+          ? "Cancelado pelo comércio"
+          : "Pedido cancelado";
+
+    return (
+      <article
+        key={pedido.id}
+        className={`${styles.pedidoCancelado} ${
+          pedidoSelecionadoId === pedido.id
+            ? styles.pedidoSelecionado
+            : ""
+        }`}
+        style={
+          temChat
+            ? {
+                border: "1.5px solid #BD1221",
+                boxShadow: "0 4px 14px rgba(189, 18, 33, 0.14)",
+              }
+            : undefined
+        }
+      >
+        <button
+          type="button"
+          className={styles.pedidoCanceladoConteudo}
+          onClick={() => handleSelecionarCard(pedido.id)}
+          aria-label={`Ver pedido cancelado ${pedido.id}`}
+        >
+          <div className={styles.pedidoCanceladoTopo}>
+            <strong className={styles.pedidoCanceladoCodigo}>
+              #{pedido.id}
+            </strong>
+
+            <span className={styles.pedidoCanceladoQuantidade}>
+              {totalItens} {totalItens === 1 ? "item" : "itens"}
+            </span>
+          </div>
+
+          <div className={styles.pedidoCanceladoCliente}>
+            <strong>{pedido.cliente}</strong>
+          </div>
+
+          {renderBadgeChatChamando(pedido.id)}
+        </button>
+
+        <div className={styles.pedidoCanceladoEtiqueta}>
+          <strong>✕ {origemLabel}</strong>
+          {pedido.motivoCancelamento && (
+            <span>Motivo: {pedido.motivoCancelamento}</span>
+          )}
+        </div>
+      </article>
+    );
+  };
+
+  /* =====================================================
      IDENTIFICAR E RENDERIZAR O CARD
   ===================================================== */
 
@@ -276,6 +451,9 @@ export function ColunaPedidos({
 
       case "pronto":
         return renderPedidoPronto(pedido);
+
+      case "cancelado":
+        return renderPedidoCancelado(pedido);
 
       default:
         return null;
@@ -307,9 +485,13 @@ export function ColunaPedidos({
 
       <div className={styles.colunasPedidos}>
         {statusList.map((status) => {
-          const lista = pedidos.filter(
-            (pedido) => pedido.status === status
-          );
+          const lista = pedidos.filter((pedido) => {
+            if (pedido.status !== status) return false;
+            if (status === "cancelado" && canceladosOcultos.includes(pedido.id)) {
+              return false;
+            }
+            return true;
+          });
 
           return (
             <section className={styles.coluna} key={status}>
@@ -324,6 +506,25 @@ export function ColunaPedidos({
                   <span className={styles.indicadorNovo}>
                     NOVO
                   </span>
+                )}
+
+                {status === "cancelado" && lista.length > 0 && (
+                  <div className={styles.acoesCancelados}>
+                    <span className={styles.contadorCancelados}>
+                      {lista.length}
+                    </span>
+
+                    <button
+                      type="button"
+                      className={styles.botaoLimparCancelados}
+                      onClick={() =>
+                        handleLimparCancelados(lista.map((p) => p.id))
+                      }
+                      title="Ocultar pedidos cancelados desta lista"
+                    >
+                      Limpar
+                    </button>
+                  </div>
                 )}
               </header>
 
@@ -343,7 +544,9 @@ export function ColunaPedidos({
                         ? "Os novos pedidos aparecerão nesta coluna."
                         : status === "preparo"
                           ? "Os pedidos em preparo aparecerão aqui."
-                          : "Os pedidos prontos aparecerão aqui."}
+                          : status === "pronto"
+                            ? "Os pedidos prontos aparecerão aqui."
+                            : "Para visualizar o histórico completo de pedidos cancelados, acesse a aba Pedidos no Portal de Gestão."}
                     </small>
                   </div>
                 ) : (

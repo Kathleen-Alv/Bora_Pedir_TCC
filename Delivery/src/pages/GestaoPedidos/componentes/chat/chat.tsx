@@ -1,4 +1,3 @@
-
 import {
     useCallback,
     useEffect,
@@ -26,6 +25,7 @@ type MensagemChat = {
     chat_id: number;
     remetente_usuario_id: number;
     remetente_tipo: TipoRemetente;
+    remetente_foto?: string | null;
     mensagem: string | null;
     tipo_mensagem: "TEXTO" | "IMAGEM" | "SISTEMA";
     arquivo_url?: string | null;
@@ -37,6 +37,7 @@ type ChatProps = {
     chatId: number;
     usuarioLogadoId: number;
     nomeExibido: string;
+    fotoCliente?: string | null;
     token: string;
     apiUrl?: string;
     modoIntegrado?: boolean;
@@ -50,17 +51,35 @@ const API_URL =
     (import.meta as any).env?.VITE_API_URL ||
     "http://localhost:3000";
 
-/*
- * Este componente é utilizado no portal do COMÉRCIO.
- *
- * COMERCIO = mensagem à direita.
- * CLIENTE = mensagem à esquerda.
- *
- * Não utilizar somente o ID do usuário para identificar
- * o remetente, pois os perfis podem compartilhar usuarios.id.
- */
-
 const PAPEL_LOGADO: TipoRemetente = "COMERCIO";
+
+/* =====================================================
+   MONTAR URL DA FOTO DO CLIENTE
+===================================================== */
+
+function montarUrlFotoCliente(
+    foto: string | null | undefined,
+    baseUrl: string
+): string | null {
+    if (!foto || !String(foto).trim()) {
+        return null;
+    }
+
+    const caminho = String(foto).trim();
+
+    if (
+        /^https?:\/\//i.test(caminho) ||
+        caminho.startsWith("data:") ||
+        caminho.startsWith("blob:")
+    ) {
+        return caminho;
+    }
+
+    const baseLimpa = baseUrl.replace(/\/+$/, "");
+    const caminhoLimpo = caminho.replace(/^\/+/, "");
+
+    return `${baseLimpa}/${caminhoLimpo}`;
+}
 
 /* =====================================================
    COMPONENTE
@@ -70,6 +89,7 @@ export function Chat({
     chatId,
     usuarioLogadoId,
     nomeExibido,
+    fotoCliente,
     token,
     apiUrl = API_URL,
     modoIntegrado = false,
@@ -85,6 +105,10 @@ export function Chat({
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState("");
 
+    const [fotoClienteDetectada, setFotoClienteDetectada] =
+        useState<string | null>(fotoCliente ?? null);
+    const [erroImagem, setErroImagem] = useState(false);
+
     /* =================================================
        REFERÊNCIAS
     ================================================= */
@@ -92,16 +116,18 @@ export function Chat({
     const mensagensRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
-    /*
-     * Controla se o chat deve rolar até o final.
-     *
-     * true  = pode rolar para a última mensagem.
-     * false = usuário está lendo mensagens anteriores.
-     */
-
     const deveRolarParaFinalRef = useRef(true);
 
     const chatVisivel = modoIntegrado || chatAberto;
+
+    /* =================================================
+       SINCRONIZAR PROP DE FOTO QUANDO MUDAR
+    ================================================= */
+
+    useEffect(() => {
+        setErroImagem(false);
+        setFotoClienteDetectada(fotoCliente ?? null);
+    }, [fotoCliente, chatId]);
 
     /* =================================================
        CABEÇALHOS
@@ -252,14 +278,6 @@ export function Chat({
         mostrarCarregamento = false
     ) => {
         if (!chatId || !token) {
-            console.error(
-                "Dados ausentes para carregar o chat:",
-                {
-                    chatId,
-                    tokenExiste: Boolean(token),
-                }
-            );
-
             setErro(
                 !token
                     ? "Sessão não encontrada. Faça login novamente."
@@ -293,23 +311,26 @@ export function Chat({
                     : [];
 
             /* =============================================
-               CONFERÊNCIA DAS MENSAGENS
+               EXTRAIR FOTO DO CLIENTE SE VIER DA API
             ============================================= */
 
-            console.log(
-                "MENSAGENS DO CHAT:",
-                lista.length
-            );
+            const fotoVindaDaApi =
+                dados?.foto_cliente ??
+                dados?.cliente?.foto ??
+                dados?.chat?.foto_cliente ??
+                lista.find(
+                    (m) =>
+                        String(m.remetente_tipo || "")
+                            .trim()
+                            .toUpperCase() === "CLIENTE" &&
+                        m.remetente_foto
+                )?.remetente_foto ??
+                null;
 
-            lista.forEach((mensagem) => {
-                console.log(
-                    `MENSAGEM ${mensagem.id} | ` +
-                    `REMETENTE ID: ${mensagem.remetente_usuario_id} | ` +
-                    `REMETENTE TIPO: ${mensagem.remetente_tipo} | ` +
-                    `PERFIL ATUAL: ${PAPEL_LOGADO} | ` +
-                    `É MINHA: ${mensagemEhMinha(mensagem)}`
-                );
-            });
+            if (fotoVindaDaApi) {
+                setErroImagem(false);
+                setFotoClienteDetectada(fotoVindaDaApi);
+            }
 
             /* =============================================
                VERIFICAR POSIÇÃO DO SCROLL
@@ -323,23 +344,11 @@ export function Chat({
                     elemento.scrollTop -
                     elemento.clientHeight;
 
-                /*
-                 * Se estiver a menos de 120px do final,
-                 * acompanha as mensagens novas.
-                 *
-                 * Se estiver lendo o histórico,
-                 * mantém a posição atual.
-                 */
-
                 deveRolarParaFinalRef.current =
                     distanciaDoFinal < 120;
             } else {
                 deveRolarParaFinalRef.current = true;
             }
-
-            /* =============================================
-               ATUALIZAR MENSAGENS
-            ============================================= */
 
             setMensagens(lista);
 
@@ -348,25 +357,15 @@ export function Chat({
             ============================================= */
 
             try {
-                const respostaLida = await fetch(
+                await fetch(
                     `${apiUrl}/api/chat/${chatId}/lida`,
                     {
                         method: "PATCH",
                         headers: headers(),
                     }
                 );
-
-                if (!respostaLida.ok) {
-                    console.warn(
-                        "Não foi possível marcar como lida:",
-                        respostaLida.status
-                    );
-                }
-            } catch (error) {
-                console.warn(
-                    "Erro ao marcar mensagens como lidas:",
-                    error
-                );
+            } catch {
+                // Ignora falha silenciosa ao marcar como lida
             }
         } catch (error) {
             console.error(
@@ -393,16 +392,12 @@ export function Chat({
     ]);
 
     /* =================================================
-       ABRIR CHAT
+       ABRIR / FECHAR CHAT
     ================================================= */
 
     function abrirChat() {
         setChatAberto(true);
     }
-
-    /* =================================================
-       FECHAR CHAT
-    ================================================= */
 
     function fecharChat() {
         setChatAberto(false);
@@ -443,29 +438,13 @@ export function Chat({
                 }
             );
 
-            const dados = await lerResposta(resposta);
-
-            console.log(
-                "MENSAGEM ENVIADA:",
-                dados
-            );
+            await lerResposta(resposta);
 
             setTexto("");
-
-            /*
-             * Ao enviar uma mensagem, sempre acompanha
-             * a última mensagem da conversa.
-             */
 
             deveRolarParaFinalRef.current = true;
 
             await carregarMensagens(true);
-
-            /*
-             * Garante a rolagem após o envio,
-             * mesmo que o carregamento tenha acontecido
-             * antes de o DOM atualizar.
-             */
 
             requestAnimationFrame(() => {
                 const elemento = mensagensRef.current;
@@ -507,11 +486,6 @@ export function Chat({
         deveRolarParaFinalRef.current = true;
 
         carregarMensagens(true);
-
-        /*
-         * Atualiza as mensagens automaticamente
-         * a cada 3 segundos.
-         */
 
         const intervalo = window.setInterval(() => {
             carregarMensagens(false);
@@ -555,11 +529,15 @@ export function Chat({
     ]);
 
     /* =================================================
-       AVATAR
+       AVATAR E FOTO REAL DO CLIENTE
     ================================================= */
 
     const inicialNome =
         nomeExibido?.trim().charAt(0).toUpperCase() || "C";
+
+    const urlFotoReal = !erroImagem
+        ? montarUrlFotoCliente(fotoClienteDetectada, apiUrl)
+        : null;
 
     /* =================================================
        RENDERIZAÇÃO
@@ -567,8 +545,6 @@ export function Chat({
 
     return (
         <>
-            {/* BOTÃO PARA ABRIR O CHAT */}
-
             {!modoIntegrado && !chatAberto && (
                 <button
                     type="button"
@@ -591,14 +567,28 @@ export function Chat({
                             : styles.chat
                     }
                 >
-                    {/* =====================================
-                       CABEÇALHO
-                    ===================================== */}
-
                     <header className={styles.header}>
                         <div className={styles.headerInfo}>
-                            <div className={styles.avatar}>
-                                {inicialNome}
+                            <div
+                                className={styles.avatar}
+                                style={{ overflow: "hidden" }}
+                            >
+                                {urlFotoReal ? (
+                                    <img
+                                        src={urlFotoReal}
+                                        alt={`Foto de ${nomeExibido || "Cliente"}`}
+                                        onError={() => setErroImagem(true)}
+                                        style={{
+                                            width: "100%",
+                                            height: "100%",
+                                            objectFit: "cover",
+                                            display: "block",
+                                            borderRadius: "50%",
+                                        }}
+                                    />
+                                ) : (
+                                    inicialNome
+                                )}
                             </div>
 
                             <div className={styles.userInfo}>
@@ -624,10 +614,6 @@ export function Chat({
                             </button>
                         )}
                     </header>
-
-                    {/* =====================================
-                       ÁREA DE MENSAGENS COM SCROLL
-                    ===================================== */}
 
                     <main
                         className={styles.messages}
@@ -675,8 +661,6 @@ export function Chat({
                                     key={mensagem.id}
                                     className={styles.messageGroup}
                                 >
-                                    {/* DATA */}
-
                                     {mostrarData && (
                                         <div className={styles.date}>
                                             {formatarData(
@@ -685,15 +669,11 @@ export function Chat({
                                         </div>
                                     )}
 
-                                    {/* MENSAGEM DO SISTEMA */}
-
                                     {sistema ? (
                                         <div className={styles.date}>
                                             {mensagem.mensagem || ""}
                                         </div>
                                     ) : (
-                                        /* MENSAGEM NORMAL */
-
                                         <div
                                             className={`
                                                 ${styles.messageRow}
@@ -703,8 +683,6 @@ export function Chat({
                                                 }
                                             `}
                                         >
-                                            {/* AVATAR DO REMETENTE */}
-
                                             {!propriaMensagem && (
                                                 <div
                                                     className={styles.smallAvatar}
@@ -712,12 +690,35 @@ export function Chat({
                                                         nomeExibido ||
                                                         "Contato"
                                                     }
+                                                    style={{ overflow: "hidden" }}
                                                 >
-                                                    {inicialNome}
+                                                    {urlFotoReal ? (
+                                                        <img
+                                                            src={urlFotoReal}
+                                                            alt={
+                                                                nomeExibido ||
+                                                                "Cliente"
+                                                            }
+                                                            onError={() =>
+                                                                setErroImagem(
+                                                                    true
+                                                                )
+                                                            }
+                                                            style={{
+                                                                width: "100%",
+                                                                height: "100%",
+                                                                objectFit:
+                                                                    "cover",
+                                                                display: "block",
+                                                                borderRadius:
+                                                                    "50%",
+                                                            }}
+                                                        />
+                                                    ) : (
+                                                        inicialNome
+                                                    )}
                                                 </div>
                                             )}
-
-                                            {/* CONTEÚDO */}
 
                                             <div
                                                 className={
@@ -750,8 +751,6 @@ export function Chat({
                                                     )}
                                                 </div>
 
-                                                {/* HORÁRIO */}
-
                                                 <span
                                                     className={
                                                         styles.messageTime
@@ -768,10 +767,6 @@ export function Chat({
                             );
                         })}
                     </main>
-
-                    {/* =====================================
-                       RODAPÉ E ENVIO
-                    ===================================== */}
 
                     <footer className={styles.footer}>
                         <form

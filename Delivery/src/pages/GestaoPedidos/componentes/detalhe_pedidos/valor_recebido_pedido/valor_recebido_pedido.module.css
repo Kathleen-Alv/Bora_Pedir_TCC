@@ -1,0 +1,243 @@
+/* =========================================================
+   RESUMO DOS VALORES DO PEDIDO
+========================================================= */
+
+.resumoValores {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid #dfe8e3;
+  border-radius: 10px;
+  background: #f6faf7;
+}
+
+.linhaTotal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  color: #52625a;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.linhaTotal > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.linhaTotal > strong {
+  color: #27372f;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.linhaDesconto {
+  color: #d93025;
+}
+
+.linhaTotalDestaque {
+  margin-top: 5px;
+  padding-top: 12px;
+  border-top: 2px solid #dce6e0;
+  color: #202b28;
+  font-size: 18px;
+  font-weight: 850;
+}
+
+.linhaTotalDestaque strong {
+  color: #bd1221;
+  font-size: 21px;
+  font-weight: 900;
+}
+
+/* =========================================================
+   RESUMO FINANCEIRO COMPACTO (SEMPRE VISÍVEL)
+========================================================= */
+
+.financeiroCompacto {
+  margin-top: 6px;
+  border: 1px solid #e1e8e4;
+  border-radius: 9px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.financeiroCompactoTopo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px 8px;
+  background: #ffffff;
+}
+
+.financeiroCompactoLiquido {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.financeiroCompactoLiquido span {
+  color: #26352d;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.financeiroCompactoLiquido strong {
+  color: #087c3c;
+  font-size: 14px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.financeiroCompactoCorpo {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 2px 12px 12px;
+  background: #ffffff;
+}
+
+.financeiroCompactoBarra {
+  display: flex;
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #edf0ed;
+}
+
+.financeiroCompactoBarraComercio {
+  display: block;
+  height: 100%;
+  background: #16a34a;
+  transition: width 0.3s ease;
+}
+
+.financeiroCompactoBarraTaxas {
+  display: block;
+  height: 100%;
+  background: #d97706;
+  transition: width 0.3s ease;
+}
+
+.financeiroCompactoLegenda {
+  margin: -2px 0 3px;
+  color: #6b7871;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.financeiroCompactoSecao {
+  color: #202b28;
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 1px;
+}
+
+.financeiroCompactoLinha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.financeiroCompactoLinha > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: #36453d;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.financeiroCompactoLinha > strong {
+  flex-shrink: 0;
+  color: #202b28;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.pontoComercio,
+.pontoTaxa {
+  display: inline-block;
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.pontoComercio {
+  background: #16a34a;
+}
+
+.pontoTaxa {
+  background: #d97706;
+}
+
+.financeiroCompactoDivisor {
+  width: 100%;
+  height: 1px;
+  margin: 2px 0;
+  background: #edf2ef;
+}
+
+.financeiroCompactoTotal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.financeiroCompactoTotal span {
+  color: #202b28;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.financeiroCompactoTotal strong {
+  color: #202b28;
+  font-size: 13px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+/* =========================================================
+   RESPONSIVIDADE
+========================================================= */
+
+@media (max-width: 600px) {
+  .financeiroCompactoTopo {
+    padding: 8px 10px 6px;
+  }
+
+  .financeiroCompactoCorpo {
+    padding: 2px 10px 10px;
+  }
+
+  .financeiroCompactoLinha > span,
+  .financeiroCompactoLinha > strong {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 380px) {
+  .financeiroCompactoLinha {
+    align-items: flex-start;
+  }
+
+  .financeiroCompactoLinha > span,
+  .financeiroCompactoLinha > strong {
+    font-size: 10.5px;
+  }
+}

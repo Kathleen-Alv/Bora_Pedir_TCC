@@ -32,7 +32,7 @@
   inset: 0;
   width: 100vw;
   height: 100vh;
-  padding: 16px;
+  padding: clamp(10px, 2vw, 24px);
   background-color: rgba(17, 20, 24, 0.58);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -47,7 +47,7 @@
 .modalContent {
   position: relative;
   width: 100%;
-  max-width: 740px;
+  max-width: 680px;
   max-height: 92vh;
   overflow-y: auto;
   background-color: #ffffff;
@@ -69,6 +69,7 @@
 .modalContentDividido .cadastroArea::-webkit-scrollbar,
 .precificacaoArea::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 
 .modalContent::-webkit-scrollbar-thumb,
@@ -87,8 +88,8 @@
 .modalClose,
 .closeButton {
   position: absolute;
-  top: 18px;
-  right: 20px;
+  top: 16px;
+  right: 18px;
   width: 34px;
   height: 34px;
   display: flex;
@@ -102,7 +103,8 @@
   line-height: 1;
   color: #5f6672;
   cursor: pointer;
-  z-index: 10;
+  z-index: 20;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
   transition:
     background-color 0.18s ease,
     border-color 0.18s ease,
@@ -395,8 +397,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 230px;
-  width: 58%;
+  height: 210px;
+  width: 100%;
+  max-width: 340px;
   border: 2px dashed #cfd4dd;
   border-radius: 12px;
   background-color: #f9fafc;
@@ -564,14 +567,15 @@
 
 
 /* =========================================================
-   MODO DIVIDIDO (SOMENTE QUANDO A PRECIFICAÇÃO ESTÁ ABERTA)
+   MODO DIVIDIDO LADO A LADO PROPORCIONAL
+   (38% CADASTRO | 62% CALCULADORA DE PRECIFICAÇÃO)
 ========================================================= */
 
 .modalContentDividido {
-  width: 94vw !important;
-  max-width: 1240px !important;
-  height: 90vh !important;
-  max-height: 90vh !important;
+  width: 96vw !important;
+  max-width: 1460px !important;
+  height: 92vh !important;
+  max-height: 92vh !important;
   padding: 0 !important;
   border-radius: 16px !important;
   overflow: hidden !important;
@@ -586,9 +590,8 @@
 .modalContentDividido .modalBody {
   width: 100%;
   height: 100%;
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: minmax(360px, 38%) minmax(0, 62%);
   align-items: stretch;
   margin: 0;
   padding: 0;
@@ -602,12 +605,10 @@
 ========================================================= */
 
 .modalContentDividido .cadastroArea {
-  width: 50%;
-  min-width: 50%;
-  max-width: 50%;
+  width: 100%;
+  min-width: 0;
   height: 100%;
-  flex: 0 0 50%;
-  padding: 26px 28px;
+  padding: 24px 26px;
   box-sizing: border-box;
   overflow-y: auto;
   overflow-x: hidden;
@@ -620,38 +621,43 @@
 ========================================================= */
 
 .precificacaoArea {
-  width: 50%;
-  min-width: 50%;
-  max-width: 50%;
+  width: 100%;
+  min-width: 0;
   height: 100%;
-  flex: 0 0 50%;
-  padding: 18px 20px;
+  padding: 16px 46px 16px 18px;
   box-sizing: border-box;
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: auto;
   background-color: #f6faf7;
   border-left: 1px solid #dce8df;
+  display: flex;
+  flex-direction: column;
 }
 
 .precificacaoArea > * {
   width: 100%;
+  min-width: 0;
+  margin: auto 0;
   box-sizing: border-box;
 }
 
 
 /* =========================================================
-   RESPONSIVO MOBILE / TABLET
+   RESPONSIVO TELAS MENORES / TABLET / MOBILE
 ========================================================= */
 
-@media (max-width: 860px) {
+@media (max-width: 1120px) {
   .modalContentDividido {
-    flex-direction: column;
+    width: 95vw !important;
     height: 92vh !important;
+    max-height: 92vh !important;
   }
 
   .modalContentDividido .modalBody {
+    display: flex;
     flex-direction: column;
     overflow-y: auto;
+    overflow-x: hidden;
   }
 
   .modalContentDividido .cadastroArea,
@@ -665,6 +671,7 @@
   }
 
   .precificacaoArea {
+    padding: 20px;
     border-left: none;
     border-top: 1px solid #dce8df;
   }
@@ -689,6 +696,7 @@
 
   .uploadPlaceholder {
     width: 100%;
+    max-width: 100%;
     height: 190px;
   }
 

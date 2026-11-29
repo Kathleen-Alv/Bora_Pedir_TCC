@@ -34,6 +34,23 @@ type ResumoFinanceiro = {
 };
 
 /* =====================================================
+   VERIFICAR SE O PEDIDO ESTÁ CANCELADO
+===================================================== */
+
+const verificarPedidoCancelado = (status?: string | null): boolean => {
+  const normalizado = String(status ?? "")
+    .trim()
+    .toUpperCase();
+
+  return (
+    normalizado === "CANCELADO" ||
+    normalizado === "CANCELADA" ||
+    normalizado === "RECUSADO" ||
+    normalizado === "REJEITADO"
+  );
+};
+
+/* =====================================================
    URL DA FOTO DO CLIENTE
 ===================================================== */
 
@@ -183,7 +200,8 @@ function calcularFinanceiro(pedido: Pedido): ResumoFinanceiro {
   );
 
   const valorLiquido =
-    dadosExtras.valor_liquido_comercio !== undefined
+    dadosExtras.valor_liquido_comercio !== undefined &&
+    numeroFinanceiro(dadosExtras.valor_liquido_comercio) > 0
       ? numeroFinanceiro(dadosExtras.valor_liquido_comercio)
       : valorLiquidoCalculado;
 
@@ -299,6 +317,7 @@ export function ModalDetalhesPedido({
   );
 
   const status = traduzirStatus(pedido.status);
+  const pedidoCancelado = verificarPedidoCancelado(pedido.status);
 
   const endereco = montarEndereco(pedido);
 
@@ -562,102 +581,183 @@ export function ModalDetalhesPedido({
 
             {/* RESUMO FINANCEIRO DO COMÉRCIO */}
             <div className={styles.financeiroCompacto}>
-              <div className={styles.financeiroCompactoTopo}>
-                <span className={styles.financeiroCompactoTitulo}>
-                  Repasse líquido estimado
-                </span>
-
-                <div className={styles.financeiroCompactoLiquido}>
-                  <span>Valor recebido pelo comércio:</span>
-                  <strong>
-                    {formatarMoeda(financeiro.valorLiquido)}
-                  </strong>
-                </div>
-              </div>
-
-              <div className={styles.financeiroCompactoCorpo}>
-                {/* BARRA DE DISTRIBUIÇÃO */}
+              {/* AVISO DE CADEADO NO TOPO QUANDO CANCELADO */}
+              {pedidoCancelado && (
                 <div
-                  className={styles.financeiroCompactoBarra}
-                  role="img"
-                  aria-label={`${financeiro.percentualComercio}% para o comércio e ${100 - financeiro.percentualComercio}% em taxas e entrega`}
+                  style={{
+                    background: "#fdf3f4",
+                    borderBottom: "1px dashed #e3bfc3",
+                    padding: "11px 14px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    borderTopLeftRadius: "11px",
+                    borderTopRightRadius: "11px",
+                  }}
+                  role="status"
                 >
-                  <span
-                    className={styles.financeiroCompactoBarraComercio}
+                  <div
                     style={{
-                      width: `${financeiro.percentualComercio}%`,
+                      width: "28px",
+                      height: "28px",
+                      borderRadius: "50%",
+                      background: "#fae0e3",
+                      color: "#bd1221",
+                      display: "grid",
+                      placeItems: "center",
+                      flexShrink: 0,
                     }}
-                  />
-                  <span
-                    className={styles.financeiroCompactoBarraTaxas}
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                  </div>
+
+                  <strong
                     style={{
-                      width: `${100 - financeiro.percentualComercio}%`,
+                      color: "#9e1522",
+                      fontSize: "12.5px",
+                      fontWeight: 700,
                     }}
-                  />
-                </div>
-
-                <p className={styles.financeiroCompactoLegenda}>
-                  {financeiro.percentualComercio}% do valor total ficou com o comércio.
-                </p>
-
-                <strong className={styles.financeiroCompactoSecao}>
-                  Detalhamento dos valores
-                </strong>
-
-                {/* COMÉRCIO */}
-                <div className={styles.financeiroCompactoLinha}>
-                  <span>
-                    <i className={styles.pontoComercio} />
-                    Comércio
-                  </span>
-                  <strong>
-                    {formatarMoeda(financeiro.valorLiquido)}
+                  >
+                    Pedido cancelado , sem ganhos financeiros
                   </strong>
                 </div>
+              )}
 
-                {/* ENTREGA / MOTOBOY */}
-                <div className={styles.financeiroCompactoLinha}>
-                  <span>
-                    <i className={styles.pontoTaxa} />
-                    Entrega / motoboy (Taxa: {formatarMoeda(financeiro.taxaEntrega)} + Repasse: {formatarMoeda(financeiro.taxaEntregador)})
+              {/* GANHOS ESTIMADOS LOGO ABAIXO */}
+              <div
+                style={
+                  pedidoCancelado
+                    ? { opacity: 0.72 }
+                    : undefined
+                }
+              >
+                <div className={styles.financeiroCompactoTopo}>
+                  <span className={styles.financeiroCompactoTitulo}>
+                    {pedidoCancelado
+                      ? "Repasse líquido que seria recebido"
+                      : "Repasse líquido estimado"}
                   </span>
-                  <strong>
-                    {formatarMoeda(
-                      arredondarMoeda(
-                        financeiro.taxaEntrega + financeiro.taxaEntregador
-                      )
-                    )}
-                  </strong>
+
+                  <div className={styles.financeiroCompactoLiquido}>
+                    <span>
+                      {pedidoCancelado
+                        ? "Valor que seria recebido pelo comércio:"
+                        : "Valor recebido pelo comércio:"}
+                    </span>
+                    <strong
+                      style={
+                        pedidoCancelado
+                          ? {
+                              textDecoration: "line-through",
+                              color: "#7c8589",
+                            }
+                          : undefined
+                      }
+                    >
+                      {formatarMoeda(financeiro.valorLiquido)}
+                    </strong>
+                  </div>
                 </div>
 
-                {/* MEIO DE PAGAMENTO */}
-                <div className={styles.financeiroCompactoLinha}>
-                  <span>
-                    <i className={styles.pontoTaxa} />
-                    Meio de pagamento ({metodoPagamentoFormatado})
-                  </span>
-                  <strong>
-                    {formatarMoeda(financeiro.taxaPagamento)}
+                <div className={styles.financeiroCompactoCorpo}>
+                  {/* BARRA DE DISTRIBUIÇÃO */}
+                  <div
+                    className={styles.financeiroCompactoBarra}
+                    role="img"
+                    aria-label={`${financeiro.percentualComercio}% para o comércio e ${100 - financeiro.percentualComercio}% em taxas e entrega`}
+                  >
+                    <span
+                      className={styles.financeiroCompactoBarraComercio}
+                      style={{
+                        width: `${financeiro.percentualComercio}%`,
+                      }}
+                    />
+                    <span
+                      className={styles.financeiroCompactoBarraTaxas}
+                      style={{
+                        width: `${100 - financeiro.percentualComercio}%`,
+                      }}
+                    />
+                  </div>
+
+                  <p className={styles.financeiroCompactoLegenda}>
+                    {pedidoCancelado
+                      ? `${financeiro.percentualComercio}% do valor total ficaria com o comércio.`
+                      : `${financeiro.percentualComercio}% do valor total ficou com o comércio.`}
+                  </p>
+
+                  <strong className={styles.financeiroCompactoSecao}>
+                    Detalhamento dos valores
                   </strong>
-                </div>
 
-                {/* TAXA DA PLATAFORMA */}
-                <div className={styles.financeiroCompactoLinha}>
-                  <span>
-                    <i className={styles.pontoTaxa} />
-                    Taxa da plataforma ({financeiro.taxaOperacaoPercentual}%)
-                  </span>
-                  <strong>
-                    {formatarMoeda(financeiro.taxaOperacao)}
-                  </strong>
-                </div>
+                  {/* COMÉRCIO */}
+                  <div className={styles.financeiroCompactoLinha}>
+                    <span>
+                      <i className={styles.pontoComercio} />
+                      Comércio
+                    </span>
+                    <strong>
+                      {formatarMoeda(financeiro.valorLiquido)}
+                    </strong>
+                  </div>
 
-                <div className={styles.financeiroCompactoDivisor} />
+                  {/* ENTREGA / MOTOBOY */}
+                  <div className={styles.financeiroCompactoLinha}>
+                    <span>
+                      <i className={styles.pontoTaxa} />
+                      Entrega / motoboy (Taxa: {formatarMoeda(financeiro.taxaEntrega)} + Repasse: {formatarMoeda(financeiro.taxaEntregador)})
+                    </span>
+                    <strong>
+                      {formatarMoeda(
+                        arredondarMoeda(
+                          financeiro.taxaEntrega + financeiro.taxaEntregador
+                        )
+                      )}
+                    </strong>
+                  </div>
 
-                {/* TOTAL */}
-                <div className={styles.financeiroCompactoTotal}>
-                  <span>Total pago pelo cliente</span>
-                  <strong>{formatarMoeda(pedido.valor_total)}</strong>
+                  {/* MEIO DE PAGAMENTO */}
+                  <div className={styles.financeiroCompactoLinha}>
+                    <span>
+                      <i className={styles.pontoTaxa} />
+                      Meio de pagamento ({metodoPagamentoFormatado})
+                    </span>
+                    <strong>
+                      {formatarMoeda(financeiro.taxaPagamento)}
+                    </strong>
+                  </div>
+
+                  {/* TAXA DA PLATAFORMA */}
+                  <div className={styles.financeiroCompactoLinha}>
+                    <span>
+                      <i className={styles.pontoTaxa} />
+                      Taxa da plataforma ({financeiro.taxaOperacaoPercentual}%)
+                    </span>
+                    <strong>
+                      {formatarMoeda(financeiro.taxaOperacao)}
+                    </strong>
+                  </div>
+
+                  <div className={styles.financeiroCompactoDivisor} />
+
+                  {/* TOTAL */}
+                  <div className={styles.financeiroCompactoTotal}>
+                    <span>Total pago pelo cliente</span>
+                    <strong>{formatarMoeda(pedido.valor_total)}</strong>
+                  </div>
                 </div>
               </div>
             </div>

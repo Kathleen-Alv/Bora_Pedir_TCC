@@ -1,13 +1,15 @@
-
 import {
     useCallback,
     useEffect,
+    useRef,
     useState,
+    type MouseEvent,
 } from "react";
 
 import styles from "./duvidas.module.css";
 
 import { Chat } from "../componentes/chat/chat";
+import { pararSomChat } from "../componentes/notificacoes/useNotificacoes";
 
 /* =====================================================
    TIPOS
@@ -18,11 +20,21 @@ type Conversa = {
     chat_id?: number;
     cliente_id: number;
     comercio_id: number;
+    pedido_id?: number | null;
     tipo: "PEDIDO" | "DUVIDA";
     status: "ABERTO" | "ENCERRADO";
     nome_cliente: string;
+    foto_cliente?: string | null;
     ultima_mensagem?: string | null;
     ultima_mensagem_em?: string | null;
+    criado_em?: string | null;
+    atualizado_em?: string | null;
+};
+
+type AbaSidebar = "ATIVAS" | "ARQUIVADAS";
+
+type DuvidasProps = {
+    onConversasAtualizadas?: () => void;
 };
 
 /* =====================================================
@@ -34,10 +46,49 @@ const API_URL =
     "http://localhost:3000";
 
 /* =====================================================
+   MONTAR URL DA FOTO DO CLIENTE
+===================================================== */
+
+function montarUrlFotoCliente(
+    foto?: string | null
+): string | null {
+    if (!foto || !String(foto).trim()) {
+        return null;
+    }
+
+    const caminho = String(foto).trim();
+
+    if (
+        /^https?:\/\//i.test(caminho) ||
+        caminho.startsWith("data:") ||
+        caminho.startsWith("blob:")
+    ) {
+        return caminho;
+    }
+
+    const baseLimpa = API_URL.replace(/\/+$/, "");
+    const caminhoLimpo = caminho.replace(/^\/+/, "");
+
+    return `${baseLimpa}/${caminhoLimpo}`;
+}
+
+/* =====================================================
+   NORMALIZAR NOME PARA CRUZAMENTO
+===================================================== */
+
+function normalizarNome(nome?: string | null): string {
+    return String(nome ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toLowerCase();
+}
+
+/* =====================================================
    PÁGINA DE DÚVIDAS
 ===================================================== */
 
-export function Duvidas() {
+export function Duvidas({ onConversasAtualizadas }: DuvidasProps) {
 
     const [conversas, setConversas] = useState<Conversa[]>([]);
 
@@ -51,6 +102,124 @@ export function Duvidas() {
     const [token, setToken] = useState("");
 
     const [usuarioLogadoId, setUsuarioLogadoId] = useState(0);
+
+    const [fotosPorClienteId, setFotosPorClienteId] =
+        useState<Record<number, string>>({});
+
+    const [fotosPorNome, setFotosPorNome] =
+        useState<Record<string, string>>({});
+
+    const [fotosComErro, setFotosComErro] =
+        useState<Record<number, boolean>>({});
+
+    /* =================================================
+       ESTADOS DE OCULTAR / ARQUIVAR E AUTOMAÇÕES
+    ================================================= */
+
+    const [abaAtiva, setAbaAtiva] = useState<AbaSidebar>("ATIVAS");
+
+    const [idsArquivados, setIdsArquivados] = useState<number[]>([]);
+
+    const [menuAutomacoesAberto, setMenuAutomacoesAberto] =
+        useState(false);
+
+    const [modoSelecao, setModoSelecao] = useState(false);
+
+    const [idsSelecionados, setIdsSelecionados] = useState<number[]>([]);
+
+    const menuAutomacoesRef = useRef<HTMLDivElement>(null);
+
+    /* =================================================
+       CARREGAR E SALVAR CHATS ARQUIVADOS NO LOCALSTORAGE
+    ================================================= */
+
+    useEffect(() => {
+        if (!usuarioLogadoId) return;
+
+        const chaveStorage = `bora_pedir_chats_arquivados_${usuarioLogadoId}`;
+
+        try {
+            const salvo = localStorage.getItem(chaveStorage);
+            if (salvo) {
+                const lista = JSON.parse(salvo);
+                if (Array.isArray(lista)) {
+                    setIdsArquivados(
+                        lista
+                            .map(Number)
+                            .filter((n) => Number.isInteger(n) && n > 0)
+                    );
+                }
+            }
+        } catch {
+            setIdsArquivados([]);
+        }
+    }, [usuarioLogadoId]);
+
+    const salvarIdsArquivados = useCallback(
+        (novosIds: number[]) => {
+            const unicos = Array.from(new Set(novosIds));
+            setIdsArquivados(unicos);
+
+            if (usuarioLogadoId > 0) {
+                const chaveStorage = `bora_pedir_chats_arquivados_${usuarioLogadoId}`;
+                localStorage.setItem(chaveStorage, JSON.stringify(unicos));
+            }
+
+            onConversasAtualizadas?.();
+        },
+        [usuarioLogadoId, onConversasAtualizadas]
+    );
+
+    const marcarConversaVistaNoStorage = useCallback(
+        (conversa: Conversa) => {
+            if (!usuarioLogadoId) return;
+
+            try {
+                const chaveVistos = `bora_pedir_chats_vistos_${usuarioLogadoId}`;
+                const bruto = localStorage.getItem(chaveVistos);
+                const mapa: Record<string, string> = bruto
+                    ? JSON.parse(bruto)
+                    : {};
+
+                const dataRef =
+                    conversa.ultima_mensagem_em ??
+                    conversa.atualizado_em ??
+                    conversa.criado_em ??
+                    "";
+                const textoRef = conversa.ultima_mensagem ?? "";
+
+                mapa[String(conversa.id)] = `${dataRef}|${textoRef}`;
+                localStorage.setItem(chaveVistos, JSON.stringify(mapa));
+                pararSomChat();
+                onConversasAtualizadas?.();
+            } catch {
+                // Ignora erro de storage
+            }
+        },
+        [usuarioLogadoId, onConversasAtualizadas]
+    );
+
+    /* =================================================
+       FECHAR MENU DE AUTOMAÇÕES AO CLICAR FORA
+    ================================================= */
+
+    useEffect(() => {
+        if (!menuAutomacoesAberto) return;
+
+        function tratarCliqueFora(evento: globalThis.MouseEvent) {
+            if (
+                menuAutomacoesRef.current &&
+                !menuAutomacoesRef.current.contains(evento.target as Node)
+            ) {
+                setMenuAutomacoesAberto(false);
+            }
+        }
+
+        document.addEventListener("mousedown", tratarCliqueFora);
+        return () => {
+            document.removeEventListener("mousedown", tratarCliqueFora);
+        };
+    }, [menuAutomacoesAberto]);
 
     /* =================================================
        RECUPERAR AUTENTICAÇÃO
@@ -107,13 +276,6 @@ export function Duvidas() {
             setUsuarioLogadoId(Number(id));
             setToken(tokenSalvo);
 
-            console.log("USUÁRIO AUTENTICADO:", {
-                id: Number(id),
-                tipo: payload.tipo,
-                papel: payload.papel,
-                comercio_id: payload.comercio_id,
-            });
-
         } catch (error) {
 
             console.error("Erro ao interpretar token:", error);
@@ -124,6 +286,77 @@ export function Duvidas() {
         }
 
     }, []);
+
+    /* =================================================
+       BUSCAR FOTOS DOS CLIENTES VIA ROTA DE PEDIDOS
+    ================================================= */
+
+    const carregarFotosClientesDosPedidos = useCallback(async () => {
+        if (!token) return;
+
+        try {
+            const resposta = await fetch(
+                `${API_URL}/api/pedidos/comercio`,
+                {
+                    method: "GET",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        Accept: "application/json",
+                    },
+                }
+            );
+
+            if (!resposta.ok) return;
+
+            const dados = await resposta.json();
+            const listaPedidos = Array.isArray(dados?.pedidos)
+                ? dados.pedidos
+                : [];
+
+            const mapaPorId: Record<number, string> = {};
+            const mapaPorNome: Record<string, string> = {};
+
+            for (const pedido of listaPedidos) {
+                const foto =
+                    pedido?.foto_cliente ??
+                    pedido?.cliente_foto ??
+                    pedido?.cliente?.foto ??
+                    null;
+
+                if (!foto || !String(foto).trim()) continue;
+
+                const cId = Number(
+                    pedido?.cliente_id ?? pedido?.cliente?.id ?? 0
+                );
+                if (cId > 0) {
+                    mapaPorId[cId] = String(foto).trim();
+                }
+
+                const nomeNorm = normalizarNome(
+                    pedido?.nome_cliente ?? pedido?.cliente?.nome
+                );
+                if (nomeNorm) {
+                    mapaPorNome[nomeNorm] = String(foto).trim();
+                }
+            }
+
+            if (Object.keys(mapaPorId).length > 0) {
+                setFotosPorClienteId((prev) => ({
+                    ...prev,
+                    ...mapaPorId,
+                }));
+            }
+
+            if (Object.keys(mapaPorNome).length > 0) {
+                setFotosPorNome((prev) => ({
+                    ...prev,
+                    ...mapaPorNome,
+                }));
+            }
+        } catch {
+            // Falha silenciosa: mantém fallback com inicial
+        }
+    }, [token]);
 
     /* =================================================
        BUSCAR CONVERSAS
@@ -191,24 +424,19 @@ export function Duvidas() {
                 );
             }
 
-            console.log("CONVERSAS RECEBIDAS DA API:", lista);
-
-            /* =========================================
-               NORMALIZAR IDENTIFICADOR DA CONVERSA
-
-               O backend pode enviar:
-               id: 1
-
-               ou:
-               chat_id: 1
-            ========================================= */
-
             const conversasNormalizadas: Conversa[] = lista
                 .map((conversa: any) => {
 
                     const identificador =
                         conversa.id ??
                         conversa.chat_id;
+
+                    const fotoExtraida =
+                        conversa.foto_cliente ??
+                        conversa.cliente_foto ??
+                        conversa.foto ??
+                        conversa.cliente?.foto ??
+                        null;
 
                     return {
                         ...conversa,
@@ -221,6 +449,7 @@ export function Duvidas() {
 
                         comercio_id: Number(conversa.comercio_id),
 
+                        foto_cliente: fotoExtraida,
                     };
 
                 })
@@ -233,25 +462,26 @@ export function Duvidas() {
 
                 });
 
-            console.log(
-                "CONVERSAS NORMALIZADAS:",
-                conversasNormalizadas
-            );
-
             setConversas(conversasNormalizadas);
 
-            // Atualiza a conversa selecionada sem perder a seleção.
             setConversaSelecionada((anterior) => {
 
                 if (!anterior) return null;
 
-                return (
+                const atualizada =
                     conversasNormalizadas.find(
                         (conversa) => conversa.id === anterior.id
-                    ) ?? null
-                );
+                    ) ?? null;
+
+                if (atualizada) {
+                    marcarConversaVistaNoStorage(atualizada);
+                }
+
+                return atualizada;
 
             });
+
+            onConversasAtualizadas?.();
 
         } catch (error) {
 
@@ -269,7 +499,7 @@ export function Duvidas() {
 
         }
 
-    }, [token]);
+    }, [token, marcarConversaVistaNoStorage, onConversasAtualizadas]);
 
     /* =================================================
        CARREGAMENTO INICIAL
@@ -280,6 +510,7 @@ export function Duvidas() {
         if (!token) return;
 
         carregarConversas();
+        carregarFotosClientesDosPedidos();
 
         const intervalo = window.setInterval(() => {
 
@@ -293,13 +524,149 @@ export function Duvidas() {
 
         };
 
-    }, [token, carregarConversas]);
+    }, [token, carregarConversas, carregarFotosClientesDosPedidos]);
+
+    /* =================================================
+       CONVERSAS FILTRADAS POR ABA
+    ================================================= */
+
+    const conversasAtivas = conversas.filter(
+        (conversa) => !idsArquivados.includes(conversa.id)
+    );
+
+    const conversasArquivadas = conversas.filter((conversa) =>
+        idsArquivados.includes(conversa.id)
+    );
+
+    const conversasExibidas =
+        abaAtiva === "ATIVAS" ? conversasAtivas : conversasArquivadas;
+
+    /* =================================================
+       AÇÕES DE ARQUIVAR / OCULTAR E AUTOMAÇÕES
+    ================================================= */
+
+    function alternarAba(novaAba: AbaSidebar) {
+        setAbaAtiva(novaAba);
+        setModoSelecao(false);
+        setIdsSelecionados([]);
+        setMenuAutomacoesAberto(false);
+    }
+
+    function arquivarConversaIndividual(
+        evento: MouseEvent<HTMLButtonElement>,
+        conversaId: number
+    ) {
+        evento.stopPropagation();
+
+        if (idsArquivados.includes(conversaId)) {
+            salvarIdsArquivados(
+                idsArquivados.filter((id) => id !== conversaId)
+            );
+        } else {
+            salvarIdsArquivados([...idsArquivados, conversaId]);
+            if (conversaSelecionada?.id === conversaId) {
+                setConversaSelecionada(null);
+            }
+        }
+    }
+
+    function ocultarTodosChats() {
+        const todosIds = conversas.map((c) => c.id);
+        salvarIdsArquivados([...idsArquivados, ...todosIds]);
+
+        if (conversaSelecionada) {
+            setConversaSelecionada(null);
+        }
+
+        setModoSelecao(false);
+        setIdsSelecionados([]);
+        setMenuAutomacoesAberto(false);
+    }
+
+    function ocultarChatsEncerrados() {
+        const encerradosIds = conversasAtivas
+            .filter((c) => c.status === "ENCERRADO")
+            .map((c) => c.id);
+
+        salvarIdsArquivados([...idsArquivados, ...encerradosIds]);
+
+        if (
+            conversaSelecionada &&
+            encerradosIds.includes(conversaSelecionada.id)
+        ) {
+            setConversaSelecionada(null);
+        }
+
+        setModoSelecao(false);
+        setIdsSelecionados([]);
+        setMenuAutomacoesAberto(false);
+    }
+
+    function restaurarTodosChats() {
+        salvarIdsArquivados([]);
+        setModoSelecao(false);
+        setIdsSelecionados([]);
+        setMenuAutomacoesAberto(false);
+    }
+
+    function iniciarModoSelecao() {
+        setModoSelecao(true);
+        setIdsSelecionados([]);
+        setMenuAutomacoesAberto(false);
+    }
+
+    function cancelarModoSelecao() {
+        setModoSelecao(false);
+        setIdsSelecionados([]);
+    }
+
+    function alternarSelecaoConversa(conversaId: number) {
+        setIdsSelecionados((anterior) =>
+            anterior.includes(conversaId)
+                ? anterior.filter((id) => id !== conversaId)
+                : [...anterior, conversaId]
+        );
+    }
+
+    function selecionarTodosDaAba() {
+        if (idsSelecionados.length === conversasExibidas.length) {
+            setIdsSelecionados([]);
+        } else {
+            setIdsSelecionados(conversasExibidas.map((c) => c.id));
+        }
+    }
+
+    function aplicarAcaoNosSelecionados() {
+        if (idsSelecionados.length === 0) return;
+
+        if (abaAtiva === "ATIVAS") {
+            salvarIdsArquivados([...idsArquivados, ...idsSelecionados]);
+            if (
+                conversaSelecionada &&
+                idsSelecionados.includes(conversaSelecionada.id)
+            ) {
+                setConversaSelecionada(null);
+            }
+        } else {
+            salvarIdsArquivados(
+                idsArquivados.filter((id) => !idsSelecionados.includes(id))
+            );
+        }
+
+        setModoSelecao(false);
+        setIdsSelecionados([]);
+    }
 
     /* =================================================
        ABRIR CONVERSA
     ================================================= */
 
     function abrirConversa(conversa: Conversa) {
+
+        if (modoSelecao) {
+            alternarSelecaoConversa(conversa.id);
+            return;
+        }
 
         if (!conversa.id || conversa.id <= 0) {
 
@@ -316,15 +683,42 @@ export function Duvidas() {
         setErro("");
 
         setConversaSelecionada(conversa);
-
-        console.log(
-            "CONVERSA SELECIONADA:",
-            conversa
-        );
+        marcarConversaVistaNoStorage(conversa);
 
     }
 
-   
+    /* =================================================
+       OBTER CAMINHO/URL RESOLVIDA DA FOTO DO CLIENTE
+    ================================================= */
+
+    function obterCaminhoFotoCliente(conversa: Conversa): string | null {
+        if (conversa.foto_cliente) {
+            return conversa.foto_cliente;
+        }
+
+        if (
+            conversa.cliente_id > 0 &&
+            fotosPorClienteId[conversa.cliente_id]
+        ) {
+            return fotosPorClienteId[conversa.cliente_id];
+        }
+
+        const nomeNorm = normalizarNome(conversa.nome_cliente);
+        if (nomeNorm && fotosPorNome[nomeNorm]) {
+            return fotosPorNome[nomeNorm];
+        }
+
+        return null;
+    }
+
+    function obterFotoCliente(conversa: Conversa): string | null {
+        if (fotosComErro[conversa.cliente_id]) {
+            return null;
+        }
+
+        const caminho = obterCaminhoFotoCliente(conversa);
+        return montarUrlFotoCliente(caminho);
+    }
 
     /* =================================================
        FORMATAÇÃO
@@ -353,6 +747,10 @@ export function Duvidas() {
        RENDERIZAÇÃO
     ================================================= */
 
+    const fotoConversaSelecionada = conversaSelecionada
+        ? obterCaminhoFotoCliente(conversaSelecionada)
+        : null;
+
     return (
 
         <main className={styles.container}>
@@ -375,8 +773,6 @@ export function Duvidas() {
 
                 </div>
 
-                
-
             </header>
 
             {/* =========================================
@@ -393,15 +789,165 @@ export function Duvidas() {
 
                     <div className={styles.sidebarHeader}>
 
-                        <h2>
-                            Conversas
-                        </h2>
+                        <div className={styles.sidebarAbas}>
+                            <button
+                                type="button"
+                                className={`${styles.abaButton} ${
+                                    abaAtiva === "ATIVAS"
+                                        ? styles.abaButtonAtiva
+                                        : ""
+                                }`}
+                                onClick={() => alternarAba("ATIVAS")}
+                            >
+                                <span>Conversas</span>
+                                <em>{conversasAtivas.length}</em>
+                            </button>
 
-                        <span>
-                            {conversas.length}
-                        </span>
+                            <button
+                                type="button"
+                                className={`${styles.abaButton} ${
+                                    abaAtiva === "ARQUIVADAS"
+                                        ? styles.abaButtonAtiva
+                                        : ""
+                                }`}
+                                onClick={() => alternarAba("ARQUIVADAS")}
+                            >
+                                <span>Arquivadas</span>
+                                <em>{conversasArquivadas.length}</em>
+                            </button>
+                        </div>
+
+                        {/* BOTÃO E MENU DE AUTOMAÇÕES */}
+                        <div
+                            className={styles.automacoesWrapper}
+                            ref={menuAutomacoesRef}
+                        >
+                            <button
+                                type="button"
+                                className={`${styles.automacoesButton} ${
+                                    menuAutomacoesAberto
+                                        ? styles.automacoesButtonAtivo
+                                        : ""
+                                }`}
+                                onClick={() =>
+                                    setMenuAutomacoesAberto((prev) => !prev)
+                                }
+                                title="Automações de organização"
+                                aria-label="Automações de chat"
+                            >
+                                ⚙
+                            </button>
+
+                            {menuAutomacoesAberto && (
+                                <div className={styles.automacoesMenu}>
+                                    <span className={styles.automacoesTitulo}>
+                                        Automações
+                                    </span>
+
+                                    {abaAtiva === "ATIVAS" ? (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={ocultarTodosChats}
+                                                disabled={
+                                                    conversasAtivas.length === 0
+                                                }
+                                            >
+                                                Ocultar todos os chats
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={ocultarChatsEncerrados}
+                                                disabled={
+                                                    !conversasAtivas.some(
+                                                        (c) =>
+                                                            c.status ===
+                                                            "ENCERRADO"
+                                                    )
+                                                }
+                                            >
+                                                Ocultar chats encerrados
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={iniciarModoSelecao}
+                                                disabled={
+                                                    conversasAtivas.length === 0
+                                                }
+                                            >
+                                                Selecionar chats...
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={restaurarTodosChats}
+                                                disabled={
+                                                    conversasArquivadas.length ===
+                                                    0
+                                                }
+                                            >
+                                                Restaurar todos os chats
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={iniciarModoSelecao}
+                                                disabled={
+                                                    conversasArquivadas.length ===
+                                                    0
+                                                }
+                                            >
+                                                Selecionar chats...
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+                            )}
+                        </div>
 
                     </div>
+
+                    {/* BARRA DE SELEÇÃO MÚLTIPLA */}
+                    {modoSelecao && (
+                        <div className={styles.selecaoBarra}>
+                            <button
+                                type="button"
+                                className={styles.selecaoLink}
+                                onClick={selecionarTodosDaAba}
+                            >
+                                {idsSelecionados.length ===
+                                    conversasExibidas.length &&
+                                conversasExibidas.length > 0
+                                    ? "Desmarcar todos"
+                                    : "Selecionar todos"}
+                            </button>
+
+                            <div className={styles.selecaoAcoes}>
+                                <button
+                                    type="button"
+                                    className={styles.selecaoCancelar}
+                                    onClick={cancelarModoSelecao}
+                                >
+                                    Cancelar
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={styles.selecaoConfirmar}
+                                    onClick={aplicarAcaoNosSelecionados}
+                                    disabled={idsSelecionados.length === 0}
+                                >
+                                    {abaAtiva === "ATIVAS"
+                                        ? `Ocultar (${idsSelecionados.length})`
+                                        : `Restaurar (${idsSelecionados.length})`}
+                                </button>
+                            </div>
+                        </div>
+                    )}
 
                     {carregando && (
 
@@ -421,70 +967,164 @@ export function Duvidas() {
 
                     {!carregando &&
                         !erro &&
-                        conversas.length === 0 && (
+                        conversasExibidas.length === 0 && (
 
                             <div className={styles.empty}>
-                                Nenhuma conversa encontrada.
+                                {abaAtiva === "ATIVAS"
+                                    ? "Nenhuma conversa ativa encontrada."
+                                    : "Nenhum chat arquivado no momento."}
                             </div>
 
                         )}
 
                     {!carregando &&
 
-                        conversas.map((conversa) => (
+                        conversasExibidas.map((conversa) => {
+                            const urlFoto = obterFotoCliente(conversa);
+                            const inicial =
+                                conversa.nome_cliente
+                                    ?.trim()
+                                    .charAt(0)
+                                    .toUpperCase() || "C";
+                            const estaSelecionadaLote =
+                                idsSelecionados.includes(conversa.id);
 
-                            <button
-                                key={`conversa-${conversa.id}`}
-                                type="button"
-                                className={`${styles.conversa} ${
-                                    conversaSelecionada?.id === conversa.id
-                                        ? styles.conversaAtiva
-                                        : ""
-                                }`}
-                                onClick={() => abrirConversa(conversa)}
-                            >
+                            return (
+                                <div
+                                    key={`conversa-${conversa.id}`}
+                                    role="button"
+                                    tabIndex={0}
+                                    className={`${styles.conversa} ${
+                                        conversaSelecionada?.id === conversa.id
+                                            ? styles.conversaAtiva
+                                            : ""
+                                    } ${
+                                        estaSelecionadaLote
+                                            ? styles.conversaMarcada
+                                            : ""
+                                    }`}
+                                    onClick={() => abrirConversa(conversa)}
+                                    onKeyDown={(evento) => {
+                                        if (
+                                            evento.key === "Enter" ||
+                                            evento.key === " "
+                                        ) {
+                                            evento.preventDefault();
+                                            abrirConversa(conversa);
+                                        }
+                                    }}
+                                >
 
-                                <div className={styles.avatar}>
+                                    {modoSelecao && (
+                                        <input
+                                            type="checkbox"
+                                            className={styles.checkboxSelecao}
+                                            checked={estaSelecionadaLote}
+                                            onChange={() =>
+                                                alternarSelecaoConversa(
+                                                    conversa.id
+                                                )
+                                            }
+                                            onClick={(evento) =>
+                                                evento.stopPropagation()
+                                            }
+                                            aria-label={`Selecionar conversa de ${
+                                                conversa.nome_cliente ||
+                                                "Cliente"
+                                            }`}
+                                        />
+                                    )}
 
-                                    {conversa.nome_cliente
-                                        ?.trim()
-                                        .charAt(0)
-                                        .toUpperCase() || "C"}
+                                    <div
+                                        className={styles.avatar}
+                                        style={{ overflow: "hidden" }}
+                                    >
+                                        {urlFoto ? (
+                                            <img
+                                                src={urlFoto}
+                                                alt={`Foto de ${conversa.nome_cliente || "Cliente"}`}
+                                                onError={() =>
+                                                    setFotosComErro((prev) => ({
+                                                        ...prev,
+                                                        [conversa.cliente_id]: true,
+                                                    }))
+                                                }
+                                                style={{
+                                                    width: "100%",
+                                                    height: "100%",
+                                                    objectFit: "cover",
+                                                    display: "block",
+                                                    borderRadius: "50%",
+                                                }}
+                                            />
+                                        ) : (
+                                            inicial
+                                        )}
+                                    </div>
 
-                                </div>
+                                    <div className={styles.conversaInfo}>
 
-                                <div className={styles.conversaInfo}>
+                                        <div className={styles.conversaTopo}>
 
-                                    <div className={styles.conversaTopo}>
+                                            <strong>
+                                                {conversa.nome_cliente || "Cliente"}
+                                            </strong>
 
-                                        <strong>
-                                            {conversa.nome_cliente || "Cliente"}
-                                        </strong>
+                                            <div className={styles.conversaDireita}>
+                                                <span>
+                                                    {formatarHorario(
+                                                        conversa.ultima_mensagem_em
+                                                    )}
+                                                </span>
 
-                                        <span>
-                                            {formatarHorario(
-                                                conversa.ultima_mensagem_em
-                                            )}
-                                        </span>
+                                                {!modoSelecao && (
+                                                    <button
+                                                        type="button"
+                                                        className={
+                                                            styles.arquivarItemButton
+                                                        }
+                                                        onClick={(evento) =>
+                                                            arquivarConversaIndividual(
+                                                                evento,
+                                                                conversa.id
+                                                            )
+                                                        }
+                                                        title={
+                                                            abaAtiva === "ATIVAS"
+                                                                ? "Ocultar / Arquivar chat"
+                                                                : "Restaurar para conversas"
+                                                        }
+                                                        aria-label={
+                                                            abaAtiva === "ATIVAS"
+                                                                ? "Ocultar chat"
+                                                                : "Restaurar chat"
+                                                        }
+                                                    >
+                                                        {abaAtiva === "ATIVAS"
+                                                            ? "Arquivar"
+                                                            : "Restaurar"}
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                        </div>
+
+                                        <p>
+                                            {conversa.ultima_mensagem ||
+                                                "Nenhuma mensagem ainda."}
+                                        </p>
+
+                                        <small>
+                                            {conversa.tipo === "PEDIDO"
+                                                ? "Conversa sobre pedido"
+                                                : "Dúvida"}
+                                        </small>
 
                                     </div>
 
-                                    <p>
-                                        {conversa.ultima_mensagem ||
-                                            "Nenhuma mensagem ainda."}
-                                    </p>
-
-                                    <small>
-                                        {conversa.tipo === "PEDIDO"
-                                            ? "Conversa sobre pedido"
-                                            : "Dúvida"}
-                                    </small>
-
                                 </div>
-
-                            </button>
-
-                        ))
+                            );
+                        })
 
                     }
 
@@ -500,26 +1140,21 @@ export function Duvidas() {
 
                         usuarioLogadoId > 0 && token ? (
 
-                            <>
+                            <div className={styles.chatContent}>
 
-                               
+                                <Chat
+                                    key={`chat-${conversaSelecionada.id}`}
+                                    chatId={conversaSelecionada.id}
+                                    usuarioLogadoId={usuarioLogadoId}
+                                    nomeExibido={
+                                        conversaSelecionada.nome_cliente
+                                    }
+                                    fotoCliente={fotoConversaSelecionada}
+                                    token={token}
+                                    modoIntegrado
+                                />
 
-                                <div className={styles.chatContent}>
-
-                                    <Chat
-                                        key={`chat-${conversaSelecionada.id}`}
-                                        chatId={conversaSelecionada.id}
-                                        usuarioLogadoId={usuarioLogadoId}
-                                        nomeExibido={
-                                            conversaSelecionada.nome_cliente
-                                        }
-                                        token={token}
-                                        modoIntegrado
-                                    />
-
-                                </div>
-
-                            </>
+                            </div>
 
                         ) : (
 
@@ -541,12 +1176,15 @@ export function Duvidas() {
                             </div>
 
                             <h2>
-                                Suas conversas
+                                {abaAtiva === "ATIVAS"
+                                    ? "Suas conversas"
+                                    : "Chats arquivados"}
                             </h2>
 
                             <p>
-                                Selecione uma conversa ao lado para
-                                visualizar e responder às mensagens.
+                                {abaAtiva === "ATIVAS"
+                                    ? "Selecione uma conversa ao lado para visualizar e responder às mensagens."
+                                    : "Selecione um chat arquivado para visualizar o histórico ou restaurá-lo."}
                             </p>
 
                         </div>

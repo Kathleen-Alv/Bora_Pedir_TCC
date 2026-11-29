@@ -18,7 +18,12 @@ const CATEGORIAS_COMERCIO = [
     "Saladas",
     "Massas",
     "Churrasco",
-    "Brasileira"
+    "Brasileira",
+    "Internacional",
+    "Adega",
+    "Italiana",
+    "Vegetariana",
+    "Vegana"
 ];
 
 const DIAS = [
