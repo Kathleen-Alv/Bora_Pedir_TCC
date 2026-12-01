@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'avaliacao_pedido.dart';
@@ -7,11 +6,10 @@ import 'avaliacao_pedido.dart';
 /// BORA PEDIR — COMPONENTE ACOMPANHE SEU PEDIDO
 ///
 /// Responsável por:
-/// - Título do acompanhamento
-/// - Status atual em texto
-/// - Linha de progresso animada
-/// - Botão para avaliar quando o pedido for entregue
-/// - Envio do ID correto para a avaliação
+/// - Título e badge moderno do status atual
+/// - Timeline horizontal com alinhamento geométrico exato entre
+///   ícones, trilha de progresso e rótulos
+/// - Botão estilizado para avaliar quando o pedido for entregue
 /// ===============================================================
 
 class AcompanhePedido extends StatefulWidget {
@@ -47,10 +45,12 @@ class AcompanhePedido extends StatefulWidget {
 
 class _AcompanhePedidoState extends State<AcompanhePedido> {
   static const Color vermelho = Color(0xFFBD1221);
+  static const Color vermelhoClaro = Color(0xFFE52536);
   static const Color amarelo = Color(0xFFF8E267);
   static const Color texto = Color(0xFF171717);
   static const Color textoSuave = Color(0xFF6D6D6D);
-  static const Color trilha = Color(0xFFE2E2E2);
+  static const Color trilha = Color(0xFFE9E9EC);
+  static const Color verde = Color(0xFF1E8E4E);
 
   bool avaliacaoEnviada = false;
   bool abrindoAvaliacao = false;
@@ -115,35 +115,52 @@ class _AcompanhePedidoState extends State<AcompanhePedido> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Acompanhe seu pedido',
-          style: TextStyle(
-            color: texto,
-            fontSize: 21,
-            fontWeight: FontWeight.w900,
-          ),
+        // =======================================================
+        // CABEÇALHO + BADGE DE STATUS
+        // =======================================================
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Acompanhe seu pedido',
+                    style: TextStyle(
+                      color: texto,
+                      fontSize: widget.compacto ? 19 : 21,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Atualização em tempo real',
+                    style: TextStyle(
+                      color: textoSuave,
+                      fontSize: widget.compacto ? 11.5 : 12.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _badgeStatus(),
+          ],
         ),
 
-        const SizedBox(height: 5),
+        const SizedBox(height: 16),
 
-        Text(
-          'Status: ${widget.statusTitulo}',
-          style: const TextStyle(
-            color: textoSuave,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-
-        const SizedBox(height: 18),
-
+        // =======================================================
+        // LINHA DE PROGRESSO ALINHADA
+        // =======================================================
         _linhaProgresso(atual),
 
         // =======================================================
-        // AVALIAR PEDIDO
-        // SOMENTE DEPOIS DA ENTREGA CONFIRMADA
+        // AVALIAR PEDIDO (SOMENTE APÓS ENTREGA)
         // =======================================================
-
         AnimatedSize(
           duration: const Duration(milliseconds: 400),
           curve: Curves.easeInOut,
@@ -159,45 +176,404 @@ class _AcompanhePedidoState extends State<AcompanhePedido> {
   }
 
   // ===============================================================
+  // BADGE ESTILOSO DO STATUS ATUAL
+  // ===============================================================
+
+  Widget _badgeStatus() {
+    final bool concluido = widget.pedidoEncerrado && widget.etapaAtual >= 3;
+    final Color corDestaque = concluido ? verde : vermelho;
+
+    return AnimatedBuilder(
+      animation: widget.movimentoController,
+      builder: (context, _) {
+        final pulso = widget.pedidoEncerrado
+            ? 0.0
+            : (0.5 - (widget.movimentoController.value - 0.5).abs()) * 2;
+
+        return Container(
+          constraints: BoxConstraints(
+            maxWidth: widget.compacto ? 155 : 190,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 11,
+            vertical: 7,
+          ),
+          decoration: BoxDecoration(
+            color: corDestaque.withOpacity(0.09),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: corDestaque.withOpacity(0.22),
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: corDestaque,
+                  shape: BoxShape.circle,
+                  boxShadow: widget.pedidoEncerrado
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: corDestaque.withOpacity(0.45 * pulso),
+                            blurRadius: 6 * pulso + 2,
+                            spreadRadius: 2 * pulso,
+                          ),
+                        ],
+                ),
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  widget.statusTitulo,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: corDestaque,
+                    fontSize: widget.compacto ? 10.5 : 11.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ===============================================================
+  // LINHA DE PROGRESSO (ÍCONES E TEXTOS PERFEITAMENTE ALINHADOS)
+  // ===============================================================
+
+  Widget _linhaProgresso(int atual) {
+    final etapas = <_Etapa>[
+      _Etapa('Recebido', Icons.receipt_long_rounded),
+      _Etapa('Em preparo', Icons.soup_kitchen_rounded),
+      _Etapa('A caminho', Icons.delivery_dining_rounded),
+      _Etapa('Entregue', Icons.check_circle_rounded),
+    ];
+
+    final double tamanhoCirculo = widget.compacto ? 40 : 44;
+    final double metadeCirculo = tamanhoCirculo / 2;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        widget.compacto ? 8 : 12,
+        20,
+        widget.compacto ? 8 : 12,
+        18,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: const Color(0xFFECECEE),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final larguraTotal = constraints.maxWidth;
+          final larguraColuna = larguraTotal / etapas.length;
+
+          // Centro X exato da primeira e da última coluna
+          final xInicio = larguraColuna / 2;
+          final xFim = larguraTotal - (larguraColuna / 2);
+          final distanciaEntreCentros = xFim - xInicio;
+
+          final progressoAtual = atual / (etapas.length - 1);
+
+          return Column(
+            children: [
+              // -------------------------------------------------
+              // ÁREA DA TRILHA + CÍRCULOS DAS ETAPAS
+              // -------------------------------------------------
+              SizedBox(
+                height: tamanhoCirculo + 8,
+                child: AnimatedBuilder(
+                  animation: widget.movimentoController,
+                  builder: (context, _) {
+                    final proximaEtapa =
+                        atual < etapas.length - 1 &&
+                                !widget.pedidoEncerrado
+                            ? atual + widget.movimentoController.value
+                            : atual.toDouble();
+
+                    final xIndicador = xInicio +
+                        (distanciaEntreCentros *
+                            proximaEtapa /
+                            (etapas.length - 1));
+
+                    return Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        // Trilha de fundo (do centro do 1º ao centro do último)
+                        Positioned(
+                          left: xInicio,
+                          width: distanciaEntreCentros,
+                          top: 4 + metadeCirculo - 2.5,
+                          child: Container(
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: trilha,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+
+                        // Trilha preenchida com gradiente
+                        Positioned(
+                          left: xInicio,
+                          top: 4 + metadeCirculo - 2.5,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 450),
+                            curve: Curves.easeOutCubic,
+                            width: distanciaEntreCentros * progressoAtual,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [vermelho, vermelhoClaro],
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+
+                        // Ponto luminoso animado em movimento
+                        if (!widget.pedidoEncerrado &&
+                            atual < etapas.length - 1)
+                          Positioned(
+                            left: (xIndicador - 7).clamp(
+                              xInicio,
+                              xFim - 14,
+                            ),
+                            top: 4 + metadeCirculo - 7,
+                            child: IgnorePointer(
+                              child: Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: amarelo,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: vermelho,
+                                    width: 2.2,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: vermelho.withOpacity(0.32),
+                                      blurRadius: 8,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+
+                        // Ícones centralizados exatamente em cada coluna
+                        Row(
+                          children: List.generate(etapas.length, (i) {
+                            final concluido = i < atual;
+                            final etapaCorrente = i == atual;
+                            final ativo = i <= atual;
+
+                            return SizedBox(
+                              width: larguraColuna,
+                              child: Center(
+                                child: AnimatedContainer(
+                                  duration:
+                                      const Duration(milliseconds: 350),
+                                  curve: Curves.easeOutBack,
+                                  width: tamanhoCirculo,
+                                  height: tamanhoCirculo,
+                                  decoration: BoxDecoration(
+                                    gradient: ativo
+                                        ? const LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: [
+                                              vermelhoClaro,
+                                              vermelho,
+                                            ],
+                                          )
+                                        : null,
+                                    color: ativo ? null : Colors.white,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: ativo ? vermelho : trilha,
+                                      width: etapaCorrente ? 2.5 : 2,
+                                    ),
+                                    boxShadow: etapaCorrente &&
+                                            !widget.pedidoEncerrado
+                                        ? [
+                                            BoxShadow(
+                                              color: vermelho
+                                                  .withOpacity(0.28),
+                                              blurRadius: 12,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ]
+                                        : null,
+                                  ),
+                                  child: Icon(
+                                    concluido
+                                        ? Icons.check_rounded
+                                        : etapas[i].icone,
+                                    size: widget.compacto ? 19 : 21,
+                                    color: ativo
+                                        ? Colors.white
+                                        : textoSuave,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              // -------------------------------------------------
+              // RÓTULOS DAS ETAPAS (MESMA LARGURA DE COLUNA)
+              // -------------------------------------------------
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: List.generate(etapas.length, (i) {
+                  final etapaCorrente = i == atual;
+                  final ativo = i <= atual;
+
+                  return SizedBox(
+                    width: larguraColuna,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            etapas[i].titulo,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: widget.compacto ? 10 : 11,
+                              height: 1.2,
+                              letterSpacing: -0.1,
+                              fontWeight: etapaCorrente
+                                  ? FontWeight.w900
+                                  : (ativo
+                                      ? FontWeight.w700
+                                      : FontWeight.w500),
+                              color: etapaCorrente
+                                  ? vermelho
+                                  : (ativo ? texto : textoSuave),
+                            ),
+                          ),
+                          if (etapaCorrente) ...[
+                            const SizedBox(height: 4),
+                            Container(
+                              width: 14,
+                              height: 3,
+                              decoration: BoxDecoration(
+                                color: vermelho,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // ===============================================================
   // BOTÃO AVALIAR PEDIDO
   // ===============================================================
 
   Widget _botaoAvaliar(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF9E5),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: amarelo.withOpacity(0.8),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFFFFBE8),
+            Color(0xFFFFF3C4),
+          ],
         ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: amarelo,
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFE5B800).withOpacity(0.14),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(
-                Icons.check_circle_rounded,
-                color: Color(0xFF23834A),
-                size: 23,
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: verde.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.check_circle_rounded,
+                  color: verde,
+                  size: 22,
+                ),
               ),
-              SizedBox(width: 8),
-              Expanded(
+              const SizedBox(width: 10),
+              const Expanded(
                 child: Text(
                   'Pedido entregue!',
                   style: TextStyle(
                     color: texto,
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
+                    letterSpacing: -0.2,
                   ),
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 7),
+          const SizedBox(height: 9),
 
           const Text(
             'Agora queremos saber como foi sua experiência. '
@@ -231,7 +607,7 @@ class _AcompanhePedidoState extends State<AcompanhePedido> {
                   : const Icon(
                       Icons.star_rounded,
                       color: Colors.black,
-                      size: 21,
+                      size: 22,
                     ),
               label: Text(
                 abrindoAvaliacao
@@ -241,7 +617,7 @@ class _AcompanhePedidoState extends State<AcompanhePedido> {
                   color: Colors.black,
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
-                  letterSpacing: 0.5,
+                  letterSpacing: 0.6,
                 ),
               ),
               style: ElevatedButton.styleFrom(
@@ -250,197 +626,10 @@ class _AcompanhePedidoState extends State<AcompanhePedido> {
                 foregroundColor: Colors.black,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ===============================================================
-  // LINHA DE PROGRESSO
-  // ===============================================================
-
-  Widget _linhaProgresso(int atual) {
-    final etapas = <_Etapa>[
-      _Etapa('Recebido', Icons.receipt_long_rounded),
-      _Etapa('Em preparo', Icons.soup_kitchen_rounded),
-      _Etapa('A caminho', Icons.delivery_dining_rounded),
-      _Etapa('Entregue', Icons.check_circle_rounded),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 17, 10, 15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFEDEDED),
-        ),
-      ),
-      child: Column(
-        children: [
-          SizedBox(
-            height: 60,
-            child: AnimatedBuilder(
-              animation: widget.movimentoController,
-              builder: (context, child) {
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final larguraLinha = constraints.maxWidth - 48;
-
-                    final progressoAtual =
-                        atual / (etapas.length - 1);
-
-                    final proximaEtapa =
-                        atual < etapas.length - 1 &&
-                                !widget.pedidoEncerrado
-                            ? atual +
-                                widget.movimentoController.value
-                            : atual.toDouble();
-
-                    final xCentro = 24 +
-                        (larguraLinha *
-                            proximaEtapa /
-                            (etapas.length - 1));
-
-                    return Stack(
-                      alignment: Alignment.centerLeft,
-                      children: [
-                        // Linha de fundo.
-                        Positioned(
-                          left: 24,
-                          right: 24,
-                          top: 27,
-                          child: Container(
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: trilha,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        ),
-
-                        // Linha preenchida.
-                        Positioned(
-                          left: 24,
-                          top: 27,
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 450),
-                            curve: Curves.easeOutCubic,
-                            width: larguraLinha * progressoAtual,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: vermelho,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        ),
-
-                        // Indicador animado.
-                        if (!widget.pedidoEncerrado)
-                          Positioned(
-                            left: (xCentro - 8).clamp(
-                              16.0,
-                              constraints.maxWidth - 16,
-                            ),
-                            top: 21,
-                            child: IgnorePointer(
-                              child: Container(
-                                width: 16,
-                                height: 16,
-                                decoration: BoxDecoration(
-                                  color: amarelo,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: vermelho,
-                                    width: 2,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: vermelho.withOpacity(0.22),
-                                      blurRadius: 8,
-                                      spreadRadius: 1,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-
-                        // Ícones das etapas.
-                        for (int i = 0; i < etapas.length; i++)
-                          Positioned(
-                            left: 24 +
-                                (larguraLinha *
-                                    i /
-                                    (etapas.length - 1)) -
-                                17,
-                            top: 5,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 350),
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: i <= atual
-                                    ? vermelho
-                                    : Colors.white,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: i <= atual
-                                      ? vermelho
-                                      : trilha,
-                                  width: 2,
-                                ),
-                              ),
-                              child: Icon(
-                                i < atual
-                                    ? Icons.check_rounded
-                                    : etapas[i].icone,
-                                size: 20,
-                                color: i <= atual
-                                    ? Colors.white
-                                    : textoSuave,
-                              ),
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-
-          const SizedBox(height: 7),
-
-          // Nomes das etapas.
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: List.generate(etapas.length, (i) {
-              final ativo = i <= atual;
-
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 1),
-                  child: Text(
-                    etapas[i].titulo,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    style: TextStyle(
-                      fontSize: widget.compacto ? 9 : 10,
-                      height: 1.15,
-                      fontWeight:
-                          ativo ? FontWeight.w800 : FontWeight.w600,
-                      color: ativo ? texto : textoSuave,
-                    ),
-                  ),
-                ),
-              );
-            }),
           ),
         ],
       ),

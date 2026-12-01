@@ -6,15 +6,14 @@ import { EntregadorAdmin } from '../../componentes_admin/entregadores/entregador
 import { ComercioDados } from '../../componentes_admin/dados_sistema/comercioDados/comercioDados';
 import { EntregadorDados } from '../../componentes_admin/dados_sistema/entregadorDados/entregadorDados';
 import styles from './adminBoraPedir.module.css';
+import imgAdmin from '../../assets/headerAdmin/analytics.png';
 
 type TelaAdmin =
   | 'inicio'
   | 'comercios'
   | 'entregadores'
   | 'Dados de Comércios'
-  | 'Dados de Entregadores'
-  | 'abertas'
-  | 'encerradas';
+  | 'Dados de Entregadores';
 
 interface PageMeta {
   categoria: string;
@@ -47,16 +46,6 @@ const PAGE_METADATA: Record<TelaAdmin, PageMeta> = {
     categoria: 'Dados do Sistema',
     titulo: 'Dados de Entregadores',
     subtitulo: 'Gerencie os registros e dados cadastrais da frota de entregadores.',
-  },
-  abertas: {
-    categoria: 'Suporte',
-    titulo: 'Solicitações em Aberto',
-    subtitulo: 'Chamados e ocorrências aguardando resposta da equipe administrativa.',
-  },
-  encerradas: {
-    categoria: 'Suporte',
-    titulo: 'Solicitações Encerradas',
-    subtitulo: 'Histórico de atendimentos concluídos na plataforma.',
   },
 };
 
@@ -119,7 +108,18 @@ export function AdminBoraPedir() {
           <div className={styles.headerDivider} />
 
           <div className={styles.adminProfile}>
-            <div className={styles.adminAvatar}>AD</div>
+            <div className={styles.adminAvatar}>
+              <img
+                src={imgAdmin}
+                alt="Administrador"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  borderRadius: '50%',
+                }}
+              />
+            </div>
             <div className={styles.adminInfo}>
               <span className={styles.adminName}>Administrador</span>
               <span className={styles.adminRole}>Gestão Geral</span>
@@ -240,38 +240,6 @@ export function AdminBoraPedir() {
                 <span>Dados de Entregadores</span>
               </button>
             </div>
-
-            {/* SUPORTE */}
-            <div className={styles.category}>
-              <div className={styles.categoryTitle}>Suporte</div>
-
-              <button
-                type="button"
-                className={`${styles.menuItem} ${
-                  telaAtual === 'abertas' ? styles.active : ''
-                }`}
-                onClick={() => handleNavegar('abertas')}
-              >
-                <svg className={styles.menuIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                </svg>
-                <span>Solicitações em Aberto</span>
-              </button>
-
-              <button
-                type="button"
-                className={`${styles.menuItem} ${
-                  telaAtual === 'encerradas' ? styles.active : ''
-                }`}
-                onClick={() => handleNavegar('encerradas')}
-              >
-                <svg className={styles.menuIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                  <polyline points="22 4 12 14.01 9 11.01" />
-                </svg>
-                <span>Solicitações Encerradas</span>
-              </button>
-            </div>
           </div>
 
           <div className={styles.sidebarFooter}>
@@ -306,35 +274,6 @@ export function AdminBoraPedir() {
               {telaAtual === 'Dados de Comércios' && <ComercioDados />}
 
               {telaAtual === 'Dados de Entregadores' && <EntregadorDados />}
-
-              {telaAtual === 'abertas' && (
-                <div className={styles.emptyState}>
-                  <div className={styles.emptyStateIcon}>
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                    </svg>
-                  </div>
-                  <h2 className={styles.emptyStateTitle}>Nenhuma solicitação em aberto</h2>
-                  <p className={styles.emptyStateDesc}>
-                    Quando comércios ou entregadores abrirem um chamado de suporte, eles aparecerão listados aqui.
-                  </p>
-                </div>
-              )}
-
-              {telaAtual === 'encerradas' && (
-                <div className={styles.emptyState}>
-                  <div className={styles.emptyStateIcon}>
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                      <polyline points="22 4 12 14.01 9 11.01" />
-                    </svg>
-                  </div>
-                  <h2 className={styles.emptyStateTitle}>Nenhum histórico encerrado</h2>
-                  <p className={styles.emptyStateDesc}>
-                    Os atendimentos finalizados pela equipe administrativa ficarão registrados nesta seção.
-                  </p>
-                </div>
-              )}
             </div>
           </main>
         </div>

@@ -1,8 +1,8 @@
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../services/auth_storage.dart';
@@ -63,6 +63,39 @@ class _ContaPageState extends State<ContaPage> {
   }
 
   // ============================================================
+  // IDENTIFICAR MIME TYPE E NOME SEGURO PARA UPLOAD
+  // ============================================================
+
+  ({String filename, MediaType contentType}) _resolverMetadadosImagem(
+    XFile arquivo,
+  ) {
+    final mimeOriginal = (arquivo.mimeType ?? '').toLowerCase().trim();
+    final nomeOriginal = arquivo.name.toLowerCase().trim();
+
+    if (mimeOriginal == 'image/png' || nomeOriginal.endsWith('.png')) {
+      return (
+        filename: 'perfil_${DateTime.now().millisecondsSinceEpoch}.png',
+        contentType: MediaType('image', 'png'),
+      );
+    }
+
+    if (mimeOriginal == 'image/webp' || nomeOriginal.endsWith('.webp')) {
+      return (
+        filename: 'perfil_${DateTime.now().millisecondsSinceEpoch}.webp',
+        contentType: MediaType('image', 'webp'),
+      );
+    }
+
+    // Converte qualquer outro formato (JPG, JPEG, JFIF, HEIC, GIF, BMP, etc.)
+    // para JPEG compatível com a API (o ImagePicker com maxWidth/imageQuality
+    // já reencoda a imagem).
+    return (
+      filename: 'perfil_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      contentType: MediaType('image', 'jpeg'),
+    );
+  }
+
+  // ============================================================
   // UPLOAD DA FOTO
   // ============================================================
 
@@ -83,7 +116,9 @@ class _ContaPageState extends State<ContaPage> {
 
     final XFile? imagemSelecionada = await _picker.pickImage(
       source: ImageSource.gallery,
-      imageQuality: 80,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 85,
     );
 
     if (imagemSelecionada == null) return;
@@ -103,12 +138,14 @@ class _ContaPageState extends State<ContaPage> {
       }
 
       final bytes = await imagemSelecionada.readAsBytes();
+      final metadados = _resolverMetadadosImagem(imagemSelecionada);
 
       request.files.add(
         http.MultipartFile.fromBytes(
           'foto',
           bytes,
-          filename: imagemSelecionada.name,
+          filename: metadados.filename,
+          contentType: metadados.contentType,
         ),
       );
 
@@ -117,16 +154,18 @@ class _ContaPageState extends State<ContaPage> {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final Map<String, dynamic> json = jsonDecode(responseBody);
-        final String? novoCaminhoFoto = json['foto'];
+        final String? novoCaminhoFoto =
+            (json['foto'] ?? json['cliente']?['foto'])?.toString();
 
-        if (novoCaminhoFoto != null) {
-          await AuthStorage.salvarFoto(novoCaminhoFoto);
+        if (novoCaminhoFoto != null && novoCaminhoFoto.isNotEmpty) {
+          final caminhoLimpo = novoCaminhoFoto.split('?').first;
+          await AuthStorage.salvarFoto(caminhoLimpo);
 
           if (!mounted) return;
 
           setState(() {
             fotoUrl =
-                '$novoCaminhoFoto?v=${DateTime.now().millisecondsSinceEpoch}';
+                '$caminhoLimpo?v=${DateTime.now().millisecondsSinceEpoch}';
           });
         }
 
@@ -140,9 +179,17 @@ class _ContaPageState extends State<ContaPage> {
       } else {
         debugPrint('Erro API (${response.statusCode}): $responseBody');
 
-        throw Exception(
-          'Erro na API (${response.statusCode}): $responseBody',
-        );
+        String mensagemErro = 'Não foi possível atualizar a foto.';
+        try {
+          final erroJson = jsonDecode(responseBody);
+          if (erroJson is Map &&
+              (erroJson['mensagem'] ?? erroJson['message']) != null) {
+            mensagemErro =
+                (erroJson['mensagem'] ?? erroJson['message']).toString();
+          }
+        } catch (_) {}
+
+        throw Exception(mensagemErro);
       }
     } catch (e) {
       debugPrint('Erro detalhado ao enviar foto: $e');
@@ -150,7 +197,9 @@ class _ContaPageState extends State<ContaPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao atualizar foto: ${e.toString()}'),
+            content: Text(
+              e.toString().replaceFirst('Exception: ', ''),
+            ),
             backgroundColor: Colors.red,
           ),
         );
@@ -174,7 +223,6 @@ class _ContaPageState extends State<ContaPage> {
       ),
     );
 
-    // Atualiza as informações do cartão ao voltar da edição.
     if (!mounted) return;
 
     await _carregarDados();
@@ -374,7 +422,9 @@ class _ContaPageState extends State<ContaPage> {
                   if (urlCompletaFoto != null)
                     Image.network(
                       urlCompletaFoto,
+                      key: ValueKey(urlCompletaFoto),
                       fit: BoxFit.cover,
+                      alignment: Alignment.center,
                       errorBuilder: (context, error, stackTrace) {
                         return _fundoPadrao();
                       },

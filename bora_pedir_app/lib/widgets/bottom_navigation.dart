@@ -27,44 +27,79 @@ class BottomNavigation extends StatelessWidget {
         child: Container(
           height: 60,
           decoration: BoxDecoration(
-            color: Colors.white,
             borderRadius: BorderRadius.circular(32),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withOpacity(0.10),
                 blurRadius: 15,
-                offset: const Offset(0, 6),
+                offset: const Offset(0, 5),
               ),
             ],
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _item(
-                context: context,
-                indice: 0,
-                texto: 'Início',
-                icone: Icons.home_outlined,
-              ),
-              _item(
-                context: context,
-                indice: 1,
-                texto: 'Procurar',
-                icone: Icons.search,
-              ),
-              _item(
-                context: context,
-                indice: 2,
-                texto: 'Pedidos',
-                icone: Icons.receipt_long_outlined,
-              ),
-              _item(
-                context: context,
-                indice: 3,
-                texto: 'Perfil',
-                icone: Icons.person_outline,
-              ),
-            ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(32),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+
+                // ==========================================
+                // IMAGEM DE FUNDO AMPLIADA
+                // ==========================================
+
+                Image.asset(
+                  'assets/navbar/pattern.png',
+                  width: double.infinity,
+                  height: double.infinity,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                ),
+
+                // ==========================================
+                // CAMADA BRANCA TRANSPARENTE
+                // ==========================================
+
+                Container(
+                  color: Colors.white.withOpacity(0.40),
+                ),
+
+                // ==========================================
+                // ITENS DA NAVEGAÇÃO
+                // ==========================================
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _item(
+                      context: context,
+                      indice: 0,
+                      texto: 'Início',
+                      icone: Icons.home_outlined,
+                    ),
+
+                    _item(
+                      context: context,
+                      indice: 1,
+                      texto: 'Procurar',
+                      icone: Icons.search,
+                    ),
+
+                    _item(
+                      context: context,
+                      indice: 2,
+                      texto: 'Pedidos',
+                      icone: Icons.receipt_long_outlined,
+                    ),
+
+                    _item(
+                      context: context,
+                      indice: 3,
+                      texto: 'Perfil',
+                      icone: Icons.person_outline,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -126,6 +161,9 @@ class BottomNavigation extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
+
+            // ÍCONE
+
             AnimatedContainer(
               duration: const Duration(milliseconds: 300),
               curve: Curves.easeOutBack,
@@ -147,6 +185,8 @@ class BottomNavigation extends StatelessWidget {
             ),
 
             const SizedBox(height: 1),
+
+            // TEXTO
 
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 250),

@@ -1,4 +1,3 @@
-
 import {
   ComposableMap,
   Geographies,
@@ -22,7 +21,7 @@ const cidades = [
   {
     nome: 'Osasco',
     coordenadas: [-46.7917, -23.5329] as [number, number],
-    comercios: 15,
+    
   },
 ];
 
@@ -156,9 +155,9 @@ export function MapaBrasil() {
                 geographies.map((geo) => {
 
                   const nomeEstado =
-                    geo.properties.name ||
-                    geo.properties.sigla ||
-                    geo.properties.NOME ||
+                    geo.properties?.name ||
+                    geo.properties?.sigla ||
+                    geo.properties?.NOME ||
                     '';
 
 
@@ -291,13 +290,9 @@ export function MapaBrasil() {
 
         <div className={styles.resumoItem}>
 
-          <span className={styles.resumoNumero}>
-            15
-          </span>
+          
 
-          <span className={styles.resumoTexto}>
-            Comércios
-          </span>
+     
 
         </div>
 

@@ -78,12 +78,6 @@ export function App() {
         />
 
 
-       {/* TESTE DE ROTAS DO FRONT */}
-        <Route
-        path="/chat"
-        element={<Chat/>}
-        />
-
 
 
          <Route

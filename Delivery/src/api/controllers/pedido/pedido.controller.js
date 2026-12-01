@@ -680,6 +680,33 @@ export async function buscarPedidoPorId(req, res) {
 
                 dc.nome_comercio AS nome_restaurante,
                 dc.logo AS logo_restaurante,
+                dc.endereco AS endereco_restaurante,
+                dc.numero AS numero_restaurante,
+                dc.bairro AS bairro_restaurante,
+                dc.cidade AS cidade_restaurante,
+                dc.categoria AS categoria_restaurante,
+
+                (
+                    SELECT ROUND(AVG(ap.nota), 1)
+                    FROM avaliacoes_pedido ap
+                    INNER JOIN pedidos p2 ON p2.id = ap.pedido_id
+                    WHERE p2.comercio_id = p.comercio_id
+                ) AS avaliacao_restaurante,
+
+                (
+                    SELECT COUNT(*)
+                    FROM avaliacoes_pedido ap
+                    INNER JOIN pedidos p2 ON p2.id = ap.pedido_id
+                    WHERE p2.comercio_id = p.comercio_id
+                ) AS total_avaliacoes_restaurante,
+
+                (
+                    SELECT ap_atual.id
+                    FROM avaliacoes_pedido ap_atual
+                    WHERE ap_atual.pedido_id = p.id
+                      AND ap_atual.cliente_id = p.cliente_id
+                    LIMIT 1
+                ) AS avaliacao_pedido_id,
 
                 ep.cep,
                 ep.endereco,
@@ -754,6 +781,17 @@ export async function buscarPedidoPorId(req, res) {
         // 3. MONTAR RESPOSTA
         // ====================================================
 
+        const enderecoRestauranteFormatado = pedido.endereco_restaurante
+            ? [
+                pedido.endereco_restaurante,
+                pedido.numero_restaurante,
+                pedido.bairro_restaurante,
+                pedido.cidade_restaurante
+            ]
+                .filter(parte => parte !== null && String(parte).trim() !== '')
+                .join(', ')
+            : null;
+
         return res.status(200).json({
             message: 'Pedido encontrado.',
 
@@ -776,12 +814,26 @@ export async function buscarPedidoPorId(req, res) {
                 motivo_recusa: pedido.motivo_recusa ?? null,
                 criado_em: pedido.criado_em,
 
+                avaliado: pedido.avaliacao_pedido_id !== null,
+
                 nome_cliente: pedido.nome_cliente,
 
                 nome_restaurante:
                     pedido.nome_restaurante ?? 'Restaurante',
 
                 logo_restaurante: pedido.logo_restaurante,
+
+                endereco_restaurante: enderecoRestauranteFormatado,
+
+                categoria_restaurante: pedido.categoria_restaurante ?? null,
+
+                avaliacao_restaurante: pedido.avaliacao_restaurante !== null
+                    ? Number(pedido.avaliacao_restaurante)
+                    : null,
+
+                total_avaliacoes_restaurante: Number(
+                    pedido.total_avaliacoes_restaurante ?? 0
+                ),
 
                 codigo_entrega: pedido.codigo_entrega ?? null,
 
@@ -1214,11 +1266,26 @@ export async function cancelarPedido(req, res) {
             );
         }
 
+        if (statusAtual === 'CONCLUIDO') {
+            throw Object.assign(
+                new Error('Não é possível cancelar um pedido já concluído.'),
+                { status: 409 }
+            );
+        }
+
         if (ehCliente) {
-            if (statusAtual !== 'PENDENTE') {
+            const statusPermitidosCliente = [
+                'PENDENTE',
+                'ACEITO',
+                'EM_PREPARO',
+                'PRONTO',
+                'SAIU_PARA_ENTREGA'
+            ];
+
+            if (!statusPermitidosCliente.includes(statusAtual)) {
                 throw Object.assign(
                     new Error(
-                        'Não é possível cancelar o pedido após ele ter sido aceito pelo comércio.'
+                        `Não é possível cancelar um pedido com status ${statusAtual}.`
                     ),
                     { status: 409 }
                 );
@@ -1244,7 +1311,7 @@ export async function cancelarPedido(req, res) {
         }
 
         // ====================================================
-        // 4. VERIFICAR SE EXISTE ENTREGA JÁ RETIRADA PELO MOTOBOY
+        // 4. VERIFICAR E CANCELAR ENTREGA ASSOCIADA (SE EXISTIR)
         // ====================================================
 
         const entregas = await conexao.query(
@@ -1263,10 +1330,16 @@ export async function cancelarPedido(req, res) {
         if (entregas.length > 0) {
             const entrega = entregas[0];
 
-            if (
-                entrega.status === 'SAIU_PARA_ENTREGA' ||
-                entrega.status === 'CONCLUIDA'
-            ) {
+            if (entrega.status === 'CONCLUIDA') {
+                throw Object.assign(
+                    new Error(
+                        'Não é possível cancelar o pedido pois a entrega já foi concluída.'
+                    ),
+                    { status: 409 }
+                );
+            }
+
+            if (ehComercio && entrega.status === 'SAIU_PARA_ENTREGA') {
                 throw Object.assign(
                     new Error(
                         'Não é possível cancelar o pedido pois a entrega já foi retirada pelo entregador.'

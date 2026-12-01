@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../services/auth_service.dart';
 
@@ -24,8 +26,39 @@ class _CriarContaPageState extends State<CriarContaPage> {
     emailController.dispose();
     telefoneController.dispose();
     senhaController.dispose();
-
     super.dispose();
+  }
+
+  // =============================================================
+  // FORMATADOR DE TELEFONE
+  // =============================================================
+
+  String formatarTelefone(String valor) {
+    final numeros = valor.replaceAll(RegExp(r'[^0-9]'), '');
+
+    if (numeros.isEmpty) return '';
+
+    final limitado = numeros.substring(
+      0,
+      numeros.length > 11 ? 11 : numeros.length,
+    );
+
+    if (limitado.length <= 2) {
+      return '($limitado';
+    }
+
+    final ddd = limitado.substring(0, 2);
+    final restante = limitado.substring(2);
+
+    if (restante.length <= 4) {
+      return '($ddd) $restante';
+    }
+
+    if (restante.length <= 8) {
+      return '($ddd) ${restante.substring(0, 4)}-${restante.substring(4)}';
+    }
+
+    return '($ddd) ${restante.substring(0, 5)}-${restante.substring(5)}';
   }
 
   // =============================================================
@@ -36,23 +69,31 @@ class _CriarContaPageState extends State<CriarContaPage> {
     final nome = nomeController.text.trim();
     final email = emailController.text.trim();
     final telefone = telefoneController.text.trim();
+    final telefoneNumeros =
+        telefone.replaceAll(RegExp(r'[^0-9]'), '');
     final senha = senhaController.text;
 
-    if (
-      nome.isEmpty ||
-      email.isEmpty ||
-      telefone.isEmpty ||
-      senha.isEmpty
-    ) {
+    if (nome.isEmpty ||
+        email.isEmpty ||
+        telefone.isEmpty ||
+        senha.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Preencha todos os campos.',
-          ),
+          content: Text('Preencha todos os campos.'),
           backgroundColor: Colors.red,
         ),
       );
+      return;
+    }
 
+    if (telefoneNumeros.length < 10 ||
+        telefoneNumeros.length > 11) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Digite um telefone válido com DDD.'),
+          backgroundColor: Colors.red,
+        ),
+      );
       return;
     }
 
@@ -61,8 +102,7 @@ class _CriarContaPageState extends State<CriarContaPage> {
     });
 
     try {
-      final resposta =
-          await AuthService.cadastrarCliente(
+      final resposta = await AuthService.cadastrarCliente(
         nome: nome,
         telefone: telefone,
         email: email,
@@ -78,19 +118,16 @@ class _CriarContaPageState extends State<CriarContaPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            resposta['message'] ??
-                'Conta criada com sucesso!',
+            resposta['message'] ?? 'Conta criada com sucesso!',
           ),
           backgroundColor: Colors.green,
         ),
       );
 
-      // Limpa os campos depois do cadastro.
       nomeController.clear();
       emailController.clear();
       telefoneController.clear();
       senhaController.clear();
-
     } catch (error) {
       if (!mounted) return;
 
@@ -101,10 +138,7 @@ class _CriarContaPageState extends State<CriarContaPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            error.toString().replaceFirst(
-              'Exception: ',
-              '',
-            ),
+            error.toString().replaceFirst('Exception: ', ''),
           ),
           backgroundColor: Colors.red,
         ),
@@ -112,11 +146,14 @@ class _CriarContaPageState extends State<CriarContaPage> {
     }
   }
 
+  // =============================================================
+  // INTERFACE
+  // =============================================================
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F8),
-
       appBar: AppBar(
         backgroundColor: const Color(0xFFC8102E),
         foregroundColor: Colors.white,
@@ -130,23 +167,13 @@ class _CriarContaPageState extends State<CriarContaPage> {
           ),
         ),
       ),
-
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            20,
-            30,
-            20,
-            30,
-          ),
+          padding: const EdgeInsets.fromLTRB(20, 30, 20, 30),
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-
-              // ===================================================
               // ÍCONE
-              // ===================================================
 
               Center(
                 child: Container(
@@ -166,9 +193,7 @@ class _CriarContaPageState extends State<CriarContaPage> {
 
               const SizedBox(height: 22),
 
-              // ===================================================
               // TÍTULO
-              // ===================================================
 
               const Center(
                 child: Text(
@@ -196,9 +221,7 @@ class _CriarContaPageState extends State<CriarContaPage> {
 
               const SizedBox(height: 30),
 
-              // ===================================================
               // NOME
-              // ===================================================
 
               const Text(
                 'Nome',
@@ -219,9 +242,7 @@ class _CriarContaPageState extends State<CriarContaPage> {
 
               const SizedBox(height: 18),
 
-              // ===================================================
               // E-MAIL
-              // ===================================================
 
               const Text(
                 'E-mail',
@@ -243,9 +264,7 @@ class _CriarContaPageState extends State<CriarContaPage> {
 
               const SizedBox(height: 18),
 
-              // ===================================================
               // TELEFONE
-              // ===================================================
 
               const Text(
                 'Telefone',
@@ -258,18 +277,47 @@ class _CriarContaPageState extends State<CriarContaPage> {
 
               const SizedBox(height: 8),
 
-              _campo(
+              TextField(
                 controller: telefoneController,
-                hint: 'Digite seu telefone',
-                icone: Icons.phone_outlined,
-                teclado: TextInputType.phone,
+                keyboardType: TextInputType.phone,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  TelefoneInputFormatter(),
+                ],
+                decoration: InputDecoration(
+                  hintText: '(11) 99999-9999',
+                  prefixIcon: const Icon(Icons.phone_outlined),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: Color(0xFFE0E0E0),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: Color(0xFFE0E0E0),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: Color(0xFFC8102E),
+                      width: 1.5,
+                    ),
+                  ),
+                ),
               ),
 
               const SizedBox(height: 18),
 
-              // ===================================================
               // SENHA
-              // ===================================================
 
               const Text(
                 'Senha',
@@ -287,16 +335,11 @@ class _CriarContaPageState extends State<CriarContaPage> {
                 obscureText: !mostrarSenha,
                 decoration: InputDecoration(
                   hintText: 'Digite sua senha',
-
-                  prefixIcon: const Icon(
-                    Icons.lock_outline,
-                  ),
-
+                  prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
                     onPressed: () {
                       setState(() {
-                        mostrarSenha =
-                            !mostrarSenha;
+                        mostrarSenha = !mostrarSenha;
                       });
                     },
                     icon: Icon(
@@ -305,41 +348,27 @@ class _CriarContaPageState extends State<CriarContaPage> {
                           : Icons.visibility_off_outlined,
                     ),
                   ),
-
                   filled: true,
                   fillColor: Colors.white,
-
-                  contentPadding:
-                      const EdgeInsets.symmetric(
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 14,
                   ),
-
                   border: OutlineInputBorder(
-                    borderRadius:
-                        BorderRadius.circular(14),
-                    borderSide:
-                        const BorderSide(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
                       color: Color(0xFFE0E0E0),
                     ),
                   ),
-
-                  enabledBorder:
-                      OutlineInputBorder(
-                    borderRadius:
-                        BorderRadius.circular(14),
-                    borderSide:
-                        const BorderSide(
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
                       color: Color(0xFFE0E0E0),
                     ),
                   ),
-
-                  focusedBorder:
-                      OutlineInputBorder(
-                    borderRadius:
-                        BorderRadius.circular(14),
-                    borderSide:
-                        const BorderSide(
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
                       color: Color(0xFFC8102E),
                       width: 1.5,
                     ),
@@ -349,42 +378,28 @@ class _CriarContaPageState extends State<CriarContaPage> {
 
               const SizedBox(height: 28),
 
-              // ===================================================
               // BOTÃO CRIAR CONTA
-              // ===================================================
 
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  onPressed:
-                      carregando
-                          ? null
-                          : criarConta,
-
-                  style:
-                      ElevatedButton.styleFrom(
-                    backgroundColor:
-                        const Color(0xFFC8102E),
-                    foregroundColor:
-                        Colors.white,
+                  onPressed: carregando ? null : criarConta,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFC8102E),
+                    foregroundColor: Colors.white,
                     disabledBackgroundColor:
-                        const Color(0xFFC8102E)
-                            .withOpacity(0.6),
+                        const Color(0xFFC8102E).withOpacity(0.6),
                     elevation: 0,
-                    shape:
-                        RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-
                   child: carregando
                       ? const SizedBox(
                           width: 22,
                           height: 22,
-                          child:
-                              CircularProgressIndicator(
+                          child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: Colors.white,
                           ),
@@ -393,8 +408,7 @@ class _CriarContaPageState extends State<CriarContaPage> {
                           'Criar conta',
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight:
-                                FontWeight.bold,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                 ),
@@ -402,9 +416,7 @@ class _CriarContaPageState extends State<CriarContaPage> {
 
               const SizedBox(height: 18),
 
-              // ===================================================
               // JÁ TENHO UMA CONTA
-              // ===================================================
 
               Center(
                 child: TextButton(
@@ -416,8 +428,7 @@ class _CriarContaPageState extends State<CriarContaPage> {
                     style: TextStyle(
                       color: Color(0xFFC8102E),
                       fontSize: 14,
-                      fontWeight:
-                          FontWeight.w600,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -437,55 +448,85 @@ class _CriarContaPageState extends State<CriarContaPage> {
     required TextEditingController controller,
     required String hint,
     required IconData icone,
-    TextInputType teclado =
-        TextInputType.text,
+    TextInputType teclado = TextInputType.text,
   }) {
     return TextField(
       controller: controller,
       keyboardType: teclado,
       decoration: InputDecoration(
         hintText: hint,
-
         prefixIcon: Icon(icone),
-
         filled: true,
         fillColor: Colors.white,
-
-        contentPadding:
-            const EdgeInsets.symmetric(
+        contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
         ),
-
         border: OutlineInputBorder(
-          borderRadius:
-              BorderRadius.circular(14),
-          borderSide:
-              const BorderSide(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
             color: Color(0xFFE0E0E0),
           ),
         ),
-
-        enabledBorder:
-            OutlineInputBorder(
-          borderRadius:
-              BorderRadius.circular(14),
-          borderSide:
-              const BorderSide(
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
             color: Color(0xFFE0E0E0),
           ),
         ),
-
-        focusedBorder:
-            OutlineInputBorder(
-          borderRadius:
-              BorderRadius.circular(14),
-          borderSide:
-              const BorderSide(
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
             color: Color(0xFFC8102E),
             width: 1.5,
           ),
         ),
+      ),
+    );
+  }
+}
+
+// =============================================================
+// FORMATADOR PERSONALIZADO DE TELEFONE
+// =============================================================
+
+class TelefoneInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final numeros = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+    final limitado = numeros.length > 11
+        ? numeros.substring(0, 11)
+        : numeros;
+
+    String formatado = '';
+
+    if (limitado.isNotEmpty) {
+      if (limitado.length <= 2) {
+        formatado = '($limitado';
+      } else {
+        final ddd = limitado.substring(0, 2);
+        final restante = limitado.substring(2);
+
+        if (restante.length <= 4) {
+          formatado = '($ddd) $restante';
+        } else if (restante.length <= 8) {
+          formatado =
+              '($ddd) ${restante.substring(0, 4)}-${restante.substring(4)}';
+        } else {
+          formatado =
+              '($ddd) ${restante.substring(0, 5)}-${restante.substring(5)}';
+        }
+      }
+    }
+
+    return TextEditingValue(
+      text: formatado,
+      selection: TextSelection.collapsed(
+        offset: formatado.length,
       ),
     );
   }

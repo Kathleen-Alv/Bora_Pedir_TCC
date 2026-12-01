@@ -1,31 +1,25 @@
-
 /* =========================
    BANNER PRINCIPAL
 ========================= */
 
 .bannerPrincipal {
   width: 100%;
-  height: 550px;
+  height: 450px;
   background-color: #ffefcb;
   display: flex;
   justify-content: center;
   align-items: center;
-
   overflow: hidden;
 }
 
 .imagemBanner {
   width: 100%;
   height: 100%;
-
   object-fit: fill;
-
   display: block;
-
   user-select: none;
   -webkit-user-drag: none;
 }
-
 
 /* =========================
    SEÇÃO SEJA UM PARCEIRO
@@ -34,15 +28,12 @@
 .secaoParceiros {
   width: 100%;
   padding: 60px 20px;
-  background-color: #b10813;
-
+  background-color: #bb1121;
   display: flex;
   flex-direction: column;
   align-items: center;
-
   box-sizing: border-box;
 }
-
 
 /* =========================
    CABEÇALHO
@@ -60,12 +51,18 @@
   margin: 0 0 10px 0;
 }
 
+.headerParceiros h3 {
+  font-size: 22px;
+  font-weight: 500;
+  margin: 0;
+  opacity: 0.95;
+}
+
 .headerParceiros p {
   font-size: 18px;
   margin: 0;
   opacity: 0.9;
 }
-
 
 /* =========================
    GRID DOS CARDS
@@ -74,13 +71,10 @@
 .cardsGrid {
   display: flex;
   gap: 30px;
-
   max-width: 1000px;
   width: 100%;
-
   justify-content: center;
 }
-
 
 /* =========================
    CARD INDIVIDUAL
@@ -88,24 +82,17 @@
 
 .cardParceiro {
   flex: 1;
-
   min-width: 300px;
   max-width: 460px;
-
   background-color: #fff8e7;
-
   border-radius: 16px;
   padding: 30px;
-
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
-
   box-sizing: border-box;
 }
-
 
 /* =========================
    INFORMAÇÕES
@@ -117,7 +104,6 @@
   align-items: flex-start;
 }
 
-
 /* =========================
    TAG
 ========================= */
@@ -125,16 +111,12 @@
 .tagParceiro {
   background-color: #fbff00;
   color: #080808;
-
   font-size: 13px;
   font-weight: 600;
-
   padding: 6px 14px;
   border-radius: 20px;
-
   margin-bottom: 15px;
 }
-
 
 /* =========================
    TÍTULO
@@ -142,13 +124,10 @@
 
 .cardParceiro h3 {
   color: #171717;
-
   font-size: 26px;
   font-weight: 700;
-
   margin: 0 0 10px 0;
 }
-
 
 /* =========================
    DESCRIÇÃO
@@ -156,13 +135,10 @@
 
 .cardParceiro p {
   color: #080802;
-
   font-size: 14px;
   line-height: 1.4;
-
   margin: 0;
 }
-
 
 /* =========================
    IMAGEM DOS CARDS
@@ -171,24 +147,19 @@
 .imagemContainer {
   width: 100%;
   height: 280px;
-
   display: flex;
   justify-content: center;
   align-items: center;
-
   margin: 20px 0;
 }
 
 .imagemCard {
   max-width: 100%;
   max-height: 100%;
-
   object-fit: contain;
-
   user-select: none;
   -webkit-user-drag: none;
 }
-
 
 /* =========================
    BOTÃO
@@ -197,34 +168,306 @@
 .btnParceiro {
   width: 100%;
   height: 50px;
-
   background-color: #070606;
   color: #ffffff;
-
   border: none;
   border-radius: 8px;
-
   font-size: 16px;
   font-weight: 700;
-
   cursor: pointer;
-
   transition: transform 0.2s, background-color 0.2s;
 }
 
 .btnParceiro:hover {
   background-color: #660303;
-
   transform: translateY(-2px);
 }
 
+/* =========================
+   SEÇÃO SOBRE NÓS / OSASCO - SP
+========================= */
+
+.secaoSobre {
+  width: 100%;
+  padding: 80px 20px;
+  background-color: #fff8e7;
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.sobreContainer {
+  max-width: 1080px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 48px;
+  align-items: center;
+}
+
+/* BANNER DA CIDADE (ESQUERDA) */
+.bannerCidadeWrapper {
+  position: relative;
+  width: 100%;
+  height: 440px;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: #ffefcb;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+}
+
+.imagemCidade {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.legendaCidade {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  background-color: rgba(7, 6, 6, 0.85);
+  color: #ffffff;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* CONTEÚDO E TEXTOS (DIREITA) */
+.sobreConteudo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.tagLocalizacao {
+  background-color: #fbff00;
+  color: #080808;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 20px;
+  margin-bottom: 16px;
+}
+
+.sobreConteudo h2 {
+  color: #171717;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0 0 16px 0;
+}
+
+.sobreDescricao {
+  color: #2b2b2b;
+  font-size: 16px;
+  line-height: 1.55;
+  margin: 0 0 32px 0;
+}
+
+/* GRID DOS 4 DIFERENCIAIS */
+.pilaresGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px 28px;
+  width: 100%;
+  padding-top: 24px;
+  border-top: 1px solid rgba(23, 23, 23, 0.12);
+}
+
+.pilarItem {
+  border-left: 3px solid #b10813;
+  padding-left: 14px;
+}
+
+.pilarItem h4 {
+  color: #171717;
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 6px 0;
+}
+
+.pilarItem p {
+  color: #4a4a4a;
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* =========================
+   SEÇÃO CHAMADA ENTREGADORES
+========================= */
+
+.secaoEntregadores {
+  width: 100%;
+  padding: 80px 20px;
+  background-color: #1e1d1b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f7f6f4;
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.entregadoresContainer {
+  max-width: 1080px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+/* TOPO: TÍTULO À ESQUERDA E BOTÃO À DIREITA */
+.entregadoresTopo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 32px;
+}
+
+.entregadoresTituloArea {
+  max-width: 660px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.tagEntregador {
+  background-color: #fbff00;
+  color: #080808;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 20px;
+  margin-bottom: 16px;
+}
+
+.entregadoresTituloArea h2 {
+  color: #f7f6f4;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.18;
+  margin: 0 0 14px 0;
+}
+
+.entregadoresTituloArea p {
+  color: #d6d3cd;
+  font-size: 16px;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.btnEntregadorDestaque {
+  background-color: #fbff00;
+  color: #080808;
+  border: none;
+  border-radius: 8px;
+  padding: 0 28px;
+  height: 52px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.2s, background-color 0.2s;
+}
+
+.btnEntregadorDestaque:hover {
+  background-color: #e6ea00;
+  transform: translateY(-2px);
+}
+
+/* BANNER CENTRALIZADO NA PROPORÇÃO 16:9 DA IMAGEM */
+.bannerEntregadorWrapper {
+  width: 100%;
+  max-width: 740px;
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: #2b2926;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+}
+
+.imagemBannerEntregador {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 3 VANTAGENS EM COLUNAS */
+.entregadoresVantagens {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  padding-top: 8px;
+}
+
+.vantagemItem {
+  background-color: #282623;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vantagemNumero {
+  color: #fbff00;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.vantagemItem h3 {
+  color: #f7f6f4;
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.vantagemItem p {
+  color: #c7c3bc;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
 
 /* =========================
    RESPONSIVIDADE
 ========================= */
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
+  .sobreContainer {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
 
+  .bannerCidadeWrapper {
+    height: 320px;
+  }
+
+  .entregadoresTopo {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+  }
+
+  .entregadoresVantagens {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 768px) {
   .bannerPrincipal {
     height: 320px;
   }
@@ -246,5 +489,19 @@
 
   .headerParceiros h2 {
     font-size: 36px;
+  }
+
+  .sobreConteudo h2,
+  .entregadoresTituloArea h2 {
+    font-size: 26px;
+  }
+
+  .pilaresGrid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .btnEntregadorDestaque {
+    width: 100%;
   }
 }

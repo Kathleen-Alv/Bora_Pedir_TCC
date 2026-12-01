@@ -1,8 +1,7 @@
-
 import { useState, useEffect } from 'react';
 
 import styles from './CadastroEntregador.module.css';
-import {Footer} from '../../components/Footer/footer';
+import { Footer } from '../../components/Footer/footer';
 import { Header } from '../../components/Header/header';
 
 import capaceteIcon from '../../assets/capacete.svg';
@@ -16,6 +15,22 @@ type CadastroEntregadorProps = {
 export function CadastroEntregador({
   children,
 }: CadastroEntregadorProps) {
+  // ================================================================
+  // GARANTIR QUE A PÁGINA ABRA SEMPRE NO TOPO
+  // ================================================================
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+
+    if (window.location.hash) {
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search
+      );
+    }
+  }, []);
+
   // ================================================================
   // CONTROLE DAS ETAPAS
   // ================================================================
@@ -205,6 +220,7 @@ export function CadastroEntregador({
     }
 
     setEtapa((prev) => prev + 1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // ================================================================
@@ -213,6 +229,7 @@ export function CadastroEntregador({
 
   const etapaAnterior = () => {
     setEtapa((prev) => prev - 1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // ================================================================
@@ -287,6 +304,7 @@ export function CadastroEntregador({
       }
 
       setEtapa(3);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
       console.error(
         'Erro ao comunicar com o servidor:',
@@ -355,19 +373,13 @@ export function CadastroEntregador({
               </p>
             </div>
           </div>
-
-          
-         
         </div>
 
         {/* ========================================================
             LADO DIREITO — CADASTRO
         ======================================================== */}
 
-        <div
-          id="cadastroEntregador"
-          className={styles.loginContainerDireita}
-        >
+        <div className={styles.loginContainerDireita}>
           <div className={styles.login}>
             {/* TOPO */}
 
@@ -619,7 +631,7 @@ export function CadastroEntregador({
 
         {children}
       </div>
-      <Footer/>
+      <Footer />
     </div>
   );
 }

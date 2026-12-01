@@ -1,4 +1,3 @@
-
 import { Router } from 'express';
 import multer from 'multer';
 import path from 'path';
@@ -12,23 +11,63 @@ import {
 const router = Router();
 
 // ================================================================
-// CONFIGURAÇÃO DIRETA DO MULTER (SEM ARQUIVO SEPARADO)
+// DIRETÓRIO DAS FOTOS
 // ================================================================
 
-// Diretório de destino das fotos
 const pastaUploads = path.join(
     process.cwd(),
     'uploads',
     'clientes'
 );
 
-// Garante que a pasta exista
 if (!fs.existsSync(pastaUploads)) {
     fs.mkdirSync(pastaUploads, { recursive: true });
 }
 
 // ================================================================
-// CONFIGURAÇÃO DO ARMAZENAMENTO
+// RESOLVER EXTENSÃO SEGURA DA IMAGEM
+// ================================================================
+
+function resolverExtensaoImagem(file) {
+    const extOriginal = path.extname(file.originalname || '').toLowerCase();
+
+    const extensoesConhecidas = [
+        '.jpg',
+        '.jpeg',
+        '.png',
+        '.webp',
+        '.gif',
+        '.bmp',
+        '.heic',
+        '.heif',
+        '.avif',
+        '.jfif'
+    ];
+
+    if (extensoesConhecidas.includes(extOriginal)) {
+        return extOriginal === '.jfif' ? '.jpg' : extOriginal;
+    }
+
+    const mapaMime = {
+        'image/jpeg': '.jpg',
+        'image/jpg': '.jpg',
+        'image/pjpeg': '.jpg',
+        'image/png': '.png',
+        'image/webp': '.webp',
+        'image/gif': '.gif',
+        'image/bmp': '.bmp',
+        'image/heic': '.heic',
+        'image/heif': '.heif',
+        'image/avif': '.avif'
+    };
+
+    const mime = (file.mimetype || '').toLowerCase().trim();
+
+    return mapaMime[mime] || '.jpg';
+}
+
+// ================================================================
+// ARMAZENAMENTO
 // ================================================================
 
 const storage = multer.diskStorage({
@@ -37,50 +76,65 @@ const storage = multer.diskStorage({
     },
 
     filename: (req, file, cb) => {
-        const extensao = path.extname(file.originalname).toLowerCase();
+        const extensao = resolverExtensaoImagem(file);
 
-        const nomeUnico = `cliente-${Date.now()}-${Math.round(Math.random() * 1E9)}${extensao}`;
+        const nomeUnico =
+            `cliente-${Date.now()}-${Math.round(Math.random() * 1E9)}${extensao}`;
 
         cb(null, nomeUnico);
     }
 });
 
 // ================================================================
-// CONFIGURAÇÃO DO UPLOAD
+// CONFIGURAÇÃO DO MULTER
 // ================================================================
 
 const upload = multer({
     storage,
 
     limits: {
-        fileSize: 5 * 1024 * 1024
+        fileSize: 50 * 1024 * 1024, // 50 MB
+        files: 1
     },
 
     fileFilter: (req, file, cb) => {
-        const tiposPermitidos = [
-            'image/jpeg',
-            'image/png',
-            'image/webp'
+        const mime = (file.mimetype || '').toLowerCase().trim();
+        const ext = path.extname(file.originalname || '').toLowerCase();
+
+        const extensoesImagem = [
+            '.jpg',
+            '.jpeg',
+            '.png',
+            '.webp',
+            '.gif',
+            '.bmp',
+            '.heic',
+            '.heif',
+            '.avif',
+            '.jfif',
+            '.svg',
+            '.tiff',
+            '.tif'
         ];
 
-        if (tiposPermitidos.includes(file.mimetype)) {
-            cb(null, true);
-        } else {
-            cb(
-                new Error(
-                    'Formato de imagem não permitido. Envie JPG, PNG ou WEBP.'
-                )
+        const ehMimeImagem = mime.startsWith('image/');
+        const ehOctetComExtensaoValida =
+            (mime === '' || mime === 'application/octet-stream') &&
+            extensoesImagem.includes(ext);
+
+        if (!ehMimeImagem && !ehOctetComExtensaoValida) {
+            return cb(
+                new Error('Arquivo inválido. Envie uma imagem válida.')
             );
         }
+
+        cb(null, true);
     }
 });
 
 // ================================================================
-// ROTAS DE CLIENTE
+// CADASTRO
 // ================================================================
-
-// POST /api/clientes/cadastro
-// Cadastrar novo cliente
 
 router.post(
     '/cadastro',
@@ -88,13 +142,55 @@ router.post(
 );
 
 // ================================================================
-// ATUALIZAR FOTO DO CLIENTE
+// UPLOAD DA FOTO
 // PATCH /api/clientes/:id/foto
 // ================================================================
 
 router.patch(
     '/:id/foto',
-    upload.single('foto'),
+
+    (req, res, next) => {
+        const id = Number(req.params.id);
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return res.status(400).json({
+                sucesso: false,
+                mensagem: 'ID do cliente inválido.'
+            });
+        }
+
+        next();
+    },
+
+    (req, res, next) => {
+        upload.single('foto')(req, res, (error) => {
+            if (error) {
+                console.error('Erro no Multer ao enviar foto:', error);
+
+                if (error instanceof multer.MulterError) {
+                    if (error.code === 'LIMIT_FILE_SIZE') {
+                        return res.status(413).json({
+                            sucesso: false,
+                            mensagem: 'A imagem deve ter no máximo 50 MB.'
+                        });
+                    }
+
+                    return res.status(400).json({
+                        sucesso: false,
+                        mensagem: `Erro no envio da imagem: ${error.message}`
+                    });
+                }
+
+                return res.status(400).json({
+                    sucesso: false,
+                    mensagem: error.message || 'Não foi possível receber a imagem.'
+                });
+            }
+
+            next();
+        });
+    },
+
     atualizarFotoCliente
 );
 

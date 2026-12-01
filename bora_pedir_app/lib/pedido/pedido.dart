@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -13,7 +14,7 @@ import '../pedido/componentes/cartao_restaurante.dart';
 import '../pedido/componentes/foto_pedido.dart';
 import '../pedido/componentes/pedido_header.dart';
 import '../pedido/componentes/seu_pedido.dart';
-
+import '../../services/chat/chat.service.dart';
 /// ===============================================================
 /// BORA PEDIR — TELA DO PEDIDO
 ///
@@ -73,7 +74,8 @@ class PedidoPageState extends State<PedidoPage>
   // ENDEREÇO DA API
   // =============================================================
 
-  static String get baseUrl => MonitorCancelamentoPedidoService.baseUrl;
+  static String get baseUrl =>
+      MonitorCancelamentoPedidoService.baseUrl;
 
   // =============================================================
   // ATUALIZAÇÕES AUTOMÁTICAS
@@ -97,6 +99,8 @@ class PedidoPageState extends State<PedidoPage>
   // =============================================================
   // STATUS DO PEDIDO
   // =============================================================
+
+  String statusPedido = 'PENDENTE';
 
   String statusTitulo = 'Aguardando confirmação';
 
@@ -140,6 +144,11 @@ class PedidoPageState extends State<PedidoPage>
   String numeroPedido = '';
 
   String? logoRestaurante;
+  String? enderecoRestaurante;
+  String? categoriaRestaurante;
+
+  double? avaliacaoRestaurante;
+  int? totalAvaliacoesRestaurante;
 
   double subtotal = 0;
   double taxaEntrega = 0;
@@ -366,7 +375,8 @@ class PedidoPageState extends State<PedidoPage>
     }
 
     try {
-      final preferencias = await SharedPreferences.getInstance();
+      final preferencias =
+          await SharedPreferences.getInstance();
 
       final token = preferencias.getString('token');
 
@@ -423,7 +433,7 @@ class PedidoPageState extends State<PedidoPage>
       final Map<String, dynamic> pedido =
           Map<String, dynamic>.from(dados['pedido']);
 
-      // Notifica o monitor global de cancelamento (abre o modal sobre a tela se cancelado)
+      // Notifica o monitor global de cancelamento.
       await MonitorCancelamentoPedidoService.instance
           .processarPedidoMapa(pedido);
 
@@ -437,7 +447,8 @@ class PedidoPageState extends State<PedidoPage>
       final itensCarregados = itensJson.map((itemJson) {
         final item = Map<String, dynamic>.from(itemJson);
 
-        final quantidade = _converterInt(item['quantidade']);
+        final quantidade =
+            _converterInt(item['quantidade']);
 
         final preco = _converterDouble(item['preco']);
 
@@ -458,11 +469,14 @@ class PedidoPageState extends State<PedidoPage>
       // STATUS E CÓDIGO
       // =========================================================
 
-      final statusRecebido = pedido['status']?.toString() ?? '';
+      final statusRecebido =
+          pedido['status']?.toString() ?? '';
 
-      final statusNormalizado = _normalizarStatus(statusRecebido);
+      final statusNormalizado =
+          _normalizarStatus(statusRecebido);
 
-      final codigoRecebido = pedido['codigo_entrega']?.toString().trim();
+      final codigoRecebido =
+          pedido['codigo_entrega']?.toString().trim();
 
       final codigoDisponivel =
           statusNormalizado == 'SAIU_PARA_ENTREGA' &&
@@ -483,22 +497,70 @@ class PedidoPageState extends State<PedidoPage>
           avaliadoRecebido?.toString().toLowerCase() == 'true';
 
       // =========================================================
+      // DADOS EXTRAS DO RESTAURANTE
+      // =========================================================
+
+      final enderecoRestRecebido =
+          pedido['endereco_restaurante']?.toString().trim();
+
+      final categoriaRestRecebida =
+          pedido['categoria_restaurante']?.toString().trim();
+
+      final avaliacaoRestRecebida =
+          pedido['avaliacao_restaurante'] != null
+              ? _converterDouble(
+                  pedido['avaliacao_restaurante'],
+                )
+              : null;
+
+      final totalAvaliacoesRestRecebido =
+          pedido['total_avaliacoes_restaurante'] != null
+              ? _converterInt(
+                  pedido['total_avaliacoes_restaurante'],
+                )
+              : null;
+
+      // =========================================================
       // ATUALIZAR DADOS NA TELA
       // =========================================================
 
       setState(() {
         numeroPedido = pedido['id']?.toString() ?? '';
 
-        nomeCliente = pedido['nome_cliente']?.toString() ?? '';
+        nomeCliente =
+            pedido['nome_cliente']?.toString() ?? '';
 
         nomeRestaurante =
             pedido['nome_restaurante']?.toString() ?? 'Restaurante';
 
-        logoRestaurante = pedido['logo_restaurante']?.toString();
+        logoRestaurante =
+            pedido['logo_restaurante']?.toString();
+
+        enderecoRestaurante =
+            (enderecoRestRecebido != null &&
+                    enderecoRestRecebido.isNotEmpty)
+                ? enderecoRestRecebido
+                : null;
+
+        categoriaRestaurante =
+            (categoriaRestRecebida != null &&
+                    categoriaRestRecebida.isNotEmpty)
+                ? categoriaRestRecebida
+                : null;
+
+        avaliacaoRestaurante = avaliacaoRestRecebida;
+
+        totalAvaliacoesRestaurante =
+            totalAvaliacoesRestRecebido;
+
+        statusPedido = statusNormalizado.isNotEmpty
+            ? statusNormalizado
+            : 'PENDENTE';
 
         subtotal = _converterDouble(pedido['subtotal']);
 
-        taxaEntrega = _converterDouble(pedido['taxa_entrega']);
+        taxaEntrega =
+            _converterDouble(pedido['taxa_entrega']);
 
         total = _converterDouble(pedido['valor_total']);
 
@@ -506,14 +568,14 @@ class PedidoPageState extends State<PedidoPage>
 
         pedidoAvaliado = avaliado;
 
-        codigoEntrega = codigoDisponivel ? codigoRecebido : null;
+        codigoEntrega =
+            codigoDisponivel ? codigoRecebido : null;
 
         exibirCodigoEntrega = codigoDisponivel;
 
         _atualizarStatusVisual(statusRecebido);
 
         carregando = false;
-
         erro = null;
       });
 
@@ -526,7 +588,6 @@ class PedidoPageState extends State<PedidoPage>
         _timerAtualizacao = null;
 
         movimentoController.stop();
-
         pulsoController.stop();
       } else {
         if (!movimentoController.isAnimating) {
@@ -554,9 +615,9 @@ class PedidoPageState extends State<PedidoPage>
       if (!silencioso) {
         setState(() {
           erro = e.toString().replaceFirst(
-            'Exception: ',
-            '',
-          );
+                'Exception: ',
+                '',
+              );
 
           carregando = false;
         });
@@ -719,7 +780,6 @@ class PedidoPageState extends State<PedidoPage>
     _pararAtualizacoes();
 
     movimentoController.dispose();
-
     pulsoController.dispose();
 
     super.dispose();
@@ -732,7 +792,6 @@ class PedidoPageState extends State<PedidoPage>
   @override
   Widget build(BuildContext context) {
     final largura = MediaQuery.sizeOf(context).width;
-
     final compacto = largura < 390;
 
     if (carregando) {
@@ -813,11 +872,16 @@ class PedidoPageState extends State<PedidoPage>
                             logoRestaurante: logoRestaurante,
                             baseUrl: baseUrl,
                             pedidoId: widget.pedidoId,
-                            endereco: null,
-                            categoria: null,
-                            avaliacao: null,
-                            totalAvaliacoes: null,
+                            statusPedido: statusPedido,
+                            endereco: enderecoRestaurante,
+                            categoria: categoriaRestaurante,
+                            avaliacao: avaliacaoRestaurante,
+                            totalAvaliacoes:
+                                totalAvaliacoesRestaurante,
                             onContato: widget.onContato,
+                            onPedidoCancelado: (_) {
+                              buscarPedido(silencioso: true);
+                            },
                           ),
                           const SizedBox(height: 24),
                           AcompanhePedido(
@@ -831,7 +895,8 @@ class PedidoPageState extends State<PedidoPage>
                                     'PEDIDO_RECUSADO' &&
                                 _normalizarStatus(statusTitulo) !=
                                     'PEDIDO_CANCELADO',
-                            movimentoController: movimentoController,
+                            movimentoController:
+                                movimentoController,
                             compacto: compacto,
                           ),
                           if (exibirCodigoEntrega) ...[

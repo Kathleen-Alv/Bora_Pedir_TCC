@@ -536,164 +536,208 @@ export async function listarAvaliacoesComercio(req, res) {
    Não exige autenticação.
 ===================================================== */
 
+
+/* =====================================================
+   LISTAR AVALIAÇÕES PÚBLICAS DE UM COMÉRCIO
+   GET /api/pedidos/comercio/:comercioId/avaliacoes
+===================================================== */
+
 export const listarAvaliacoesPublicasComercio = async (req, res) => {
-  try {
-    const comercioId = Number(req.params.comercioId);
+    try {
+        const comercioId = Number(req.params.comercioId);
 
-    // Validar o ID do comércio.
-    if (
-      !Number.isInteger(comercioId) ||
-      comercioId <= 0
-    ) {
-      return res.status(400).json({
-        sucesso: false,
-        mensagem: "ID do comércio inválido.",
-      });
-    }
-
-    // Buscar avaliações e dados públicos dos clientes.
-    const avaliacoes = await db.query(
-      `
-        SELECT
-          a.id,
-          a.pedido_id,
-          a.cliente_id,
-          a.comercio_id,
-          a.nota,
-          a.comentario,
-          a.foto_pedido,
-          a.recomenda_comercio,
-          a.criado_em AS data,
-
-          c.nome AS nome_cliente,
-          c.foto AS foto_cliente
-
-        FROM avaliacoes_pedido a
-
-        LEFT JOIN clientes c
-          ON c.id = a.cliente_id
-
-        WHERE a.comercio_id = ?
-
-        ORDER BY a.criado_em DESC
-      `,
-      [comercioId]
-    );
-
-    // Quando não houver avaliações.
-    if (!avaliacoes.length) {
-      return res.status(200).json({
-        sucesso: true,
-        comercio_id: comercioId,
-        quantidade: 0,
-        media: 0,
-        avaliacoes: [],
-      });
-    }
-
-    // Buscar as fotos adicionais das avaliações.
-    const idsAvaliacoes = avaliacoes.map(
-      (avaliacao) => avaliacao.id
-    );
-
-    const placeholders = idsAvaliacoes
-      .map(() => "?")
-      .join(", ");
-
-    const fotosAdicionais = await db.query(
-      `
-        SELECT
-          id,
-          avaliacao_id,
-          caminho_foto
-
-        FROM fotos_avaliacao_pedido
-
-        WHERE avaliacao_id IN (${placeholders})
-
-        ORDER BY id ASC
-      `,
-      idsAvaliacoes
-    );
-
-    // Organizar fotos adicionais por avaliação.
-    const fotosPorAvaliacao = {};
-
-    for (const foto of fotosAdicionais) {
-      const avaliacaoId = String(foto.avaliacao_id);
-
-      if (!fotosPorAvaliacao[avaliacaoId]) {
-        fotosPorAvaliacao[avaliacaoId] = [];
-      }
-
-      fotosPorAvaliacao[avaliacaoId].push(
-        foto.caminho_foto
-      );
-    }
-
-    // Calcular a média das notas.
-    const somaNotas = avaliacoes.reduce(
-      (total, avaliacao) =>
-        total + Number(avaliacao.nota || 0),
-      0
-    );
-
-    const media =
-      somaNotas / avaliacoes.length;
-
-    // Montar o retorno com as fotos de cada avaliação.
-    const resultado = avaliacoes.map((avaliacao) => {
-      const fotos = [];
-
-      // A primeira foto fica na coluna foto_pedido.
-      if (avaliacao.foto_pedido) {
-        fotos.push(avaliacao.foto_pedido);
-      }
-
-      // Acrescentar as demais fotos.
-      const adicionais =
-        fotosPorAvaliacao[String(avaliacao.id)] || [];
-
-      for (const foto of adicionais) {
-        if (foto && !fotos.includes(foto)) {
-          fotos.push(foto);
+        if (!Number.isSafeInteger(comercioId) || comercioId <= 0) {
+            return res.status(400).json({
+                sucesso: false,
+                mensagem: 'ID do comércio inválido.'
+            });
         }
-      }
 
-      return {
-        id: avaliacao.id,
-        pedido_id: avaliacao.pedido_id,
-        cliente_id: avaliacao.cliente_id,
-        nome_cliente:
-          avaliacao.nome_cliente || "Cliente",
-        foto_cliente:
-          avaliacao.foto_cliente || null,
-        nota: Number(avaliacao.nota),
-        comentario:
-          avaliacao.comentario || "",
-        recomenda_comercio:
-          avaliacao.recomenda_comercio,
-        data: avaliacao.data,
-        fotos,
-      };
-    });
+        // ====================================================
+        // 1. CALCULAR RESUMO REAL DAS AVALIAÇÕES
+        // ====================================================
 
-    return res.status(200).json({
-      sucesso: true,
-      comercio_id: comercioId,
-      quantidade: resultado.length,
-      media: Number(media.toFixed(1)),
-      avaliacoes: resultado,
-    });
-  } catch (erro) {
-    console.error(
-      "Erro ao listar avaliações públicas do comércio:",
-      erro
-    );
+        const resumo = await db.query(
+            `
+            SELECT
+                COUNT(*) AS quantidade,
+                COALESCE(AVG(nota), 0) AS media,
 
-    return res.status(500).json({
-      sucesso: false,
-      mensagem: "Erro ao buscar avaliações do comércio.",
-    });
-  }
+                COALESCE(SUM(CASE WHEN nota = 5 THEN 1 ELSE 0 END), 0) AS estrelas_5,
+                COALESCE(SUM(CASE WHEN nota = 4 THEN 1 ELSE 0 END), 0) AS estrelas_4,
+                COALESCE(SUM(CASE WHEN nota = 3 THEN 1 ELSE 0 END), 0) AS estrelas_3,
+                COALESCE(SUM(CASE WHEN nota = 2 THEN 1 ELSE 0 END), 0) AS estrelas_2,
+                COALESCE(SUM(CASE WHEN nota = 1 THEN 1 ELSE 0 END), 0) AS estrelas_1
+
+            FROM avaliacoes_pedido
+
+            WHERE comercio_id = ?
+              AND nota BETWEEN 1 AND 5
+            `,
+            [comercioId]
+        );
+
+        const dadosResumo = resumo[0];
+
+        const quantidade = Number(dadosResumo.quantidade || 0);
+
+        const media = quantidade > 0
+            ? Number(Number(dadosResumo.media).toFixed(1))
+            : 0;
+
+        const distribuicao = {
+            5: Number(dadosResumo.estrelas_5 || 0),
+            4: Number(dadosResumo.estrelas_4 || 0),
+            3: Number(dadosResumo.estrelas_3 || 0),
+            2: Number(dadosResumo.estrelas_2 || 0),
+            1: Number(dadosResumo.estrelas_1 || 0)
+        };
+
+        // ====================================================
+        // 2. BUSCAR AVALIAÇÕES VÁLIDAS
+        // ====================================================
+
+        const avaliacoes = await db.query(
+            `
+            SELECT
+                a.id,
+                a.pedido_id,
+                a.cliente_id,
+                a.comercio_id,
+                a.nota,
+                a.comentario,
+                a.foto_pedido,
+                a.recomenda_comercio,
+                a.criado_em AS data,
+
+                c.nome AS nome_cliente,
+                c.foto AS foto_cliente
+
+            FROM avaliacoes_pedido a
+
+            LEFT JOIN clientes c
+                ON c.id = a.cliente_id
+
+            WHERE a.comercio_id = ?
+              AND a.nota BETWEEN 1 AND 5
+
+            ORDER BY a.criado_em DESC
+            `,
+            [comercioId]
+        );
+
+        // ====================================================
+        // 3. BUSCAR FOTOS ADICIONAIS
+        // ====================================================
+
+        let fotosPorAvaliacao = {};
+
+        if (avaliacoes.length > 0) {
+            const idsAvaliacoes = avaliacoes.map(
+                avaliacao => Number(avaliacao.id)
+            );
+
+            const placeholders = idsAvaliacoes
+                .map(() => '?')
+                .join(',');
+
+            const fotosAdicionais = await db.query(
+                `
+                SELECT
+                    avaliacao_id,
+                    caminho_foto
+
+                FROM fotos_avaliacao_pedido
+
+                WHERE avaliacao_id IN (${placeholders})
+
+                ORDER BY id ASC
+                `,
+                idsAvaliacoes
+            );
+
+            for (const foto of fotosAdicionais) {
+                const id = String(foto.avaliacao_id);
+
+                if (!fotosPorAvaliacao[id]) {
+                    fotosPorAvaliacao[id] = [];
+                }
+
+                fotosPorAvaliacao[id].push(foto.caminho_foto);
+            }
+        }
+
+        // ====================================================
+        // 4. ORGANIZAR RESULTADO
+        // ====================================================
+
+        const resultado = avaliacoes.map(avaliacao => {
+            const id = String(avaliacao.id);
+
+            const fotos = [];
+
+            if (avaliacao.foto_pedido) {
+                fotos.push(avaliacao.foto_pedido);
+            }
+
+            const adicionais = fotosPorAvaliacao[id] || [];
+
+            for (const foto of adicionais) {
+                if (foto && !fotos.includes(foto)) {
+                    fotos.push(foto);
+                }
+            }
+
+            return {
+                id: Number(avaliacao.id),
+                pedido_id: Number(avaliacao.pedido_id),
+                cliente_id: Number(avaliacao.cliente_id),
+                comercio_id: Number(avaliacao.comercio_id),
+
+                nome_cliente:
+                    avaliacao.nome_cliente || 'Cliente',
+
+                foto_cliente:
+                    avaliacao.foto_cliente || null,
+
+                nota: Number(avaliacao.nota),
+
+                comentario:
+                    avaliacao.comentario || '',
+
+                recomenda_comercio:
+                    avaliacao.recomenda_comercio === null
+                        ? null
+                        : Number(avaliacao.recomenda_comercio),
+
+                data: avaliacao.data || null,
+
+                fotos
+            };
+        });
+
+        // ====================================================
+        // 5. RETORNAR DADOS REAIS
+        // ====================================================
+
+        return res.status(200).json({
+            sucesso: true,
+            comercio_id: comercioId,
+            quantidade,
+            media,
+            distribuicao,
+            avaliacoes: resultado
+        });
+
+    } catch (erro) {
+        console.error(
+            'Erro ao listar avaliações públicas do comércio:',
+            erro
+        );
+
+        return res.status(500).json({
+            sucesso: false,
+            mensagem: 'Erro ao buscar avaliações do comércio.'
+        });
+    }
 };

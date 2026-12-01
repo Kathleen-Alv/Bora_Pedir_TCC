@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../pages/perfil/chat/chat.dart';
@@ -62,10 +61,19 @@ class _CartaoRestauranteState extends State<CartaoRestaurante> {
 
   String get _statusEfetivo {
     if (_canceladoLocalmente) return 'CANCELADO';
-    return widget.statusPedido.trim().toUpperCase();
+    return widget.statusPedido.trim().toUpperCase().replaceAll(' ', '_');
   }
 
-  bool get _podeCancelar => _statusEfetivo == 'PENDENTE';
+  static const Set<String> _statusEncerrados = {
+    'CANCELADO',
+    'CANCELADA',
+    'RECUSADO',
+    'REJEITADO',
+    'CONCLUIDO',
+    'ENTREGUE',
+  };
+
+  bool get _podeCancelar => !_statusEncerrados.contains(_statusEfetivo);
 
   // ===============================================================
   // CANCELAMENTO DO PEDIDO

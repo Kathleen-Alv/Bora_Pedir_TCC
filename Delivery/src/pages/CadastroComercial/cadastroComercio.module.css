@@ -860,6 +860,192 @@
 
 
 /* ============================================================
+   SEÇÃO HISTÓRIAS DE SUCESSO
+============================================================ */
+
+.secaoHistorias {
+    width: 100%;
+    padding: 85px 20px;
+    background-color: #fff8e7;
+    display: flex;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+.historiasContainer {
+    width: 100%;
+    max-width: 1120px;
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+}
+
+.historiasHeader {
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.tagHistorias {
+    background-color: #fbff00;
+    color: #080808;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 20px;
+    margin-bottom: 14px;
+}
+
+.historiasHeader h2 {
+    margin: 0 0 12px 0;
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: #171717;
+}
+
+.historiasHeader p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.55;
+    color: #3a3a3a;
+}
+
+.historiasGrid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 28px;
+}
+
+.cardHistoria {
+    background-color: #ffffff;
+    border: 1px solid rgba(23, 23, 23, 0.08);
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.07);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.cardHistoria:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.12);
+}
+
+/* BANNER DA FOTO (16:9) */
+.bannerFotoHistoria {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background-color: #ffefcb;
+    overflow: hidden;
+}
+
+.fotoHistoria {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.placeholderFoto {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border-bottom: 2px dashed rgba(187, 17, 33, 0.35);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    padding: 16px;
+    text-align: center;
+    background-color: #ffefcb;
+}
+
+.placeholderFoto span {
+    font-size: 14px;
+    font-weight: 700;
+    color: #bb1121;
+}
+
+.placeholderFoto small {
+    font-size: 12px;
+    color: #5c5446;
+}
+
+.badgeResultado {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    background-color: #bb1121;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 6px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22);
+}
+
+/* CONTEÚDO DO CARD */
+.conteudoHistoria {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.metaHistoria {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.categoriaComercio {
+    font-size: 12px;
+    font-weight: 700;
+    color: #bb1121;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.bairroComercio {
+    font-size: 12px;
+    color: #666666;
+}
+
+.conteudoHistoria h3 {
+    margin: 0 0 4px 0;
+    font-size: 21px;
+    font-weight: 700;
+    color: #171717;
+}
+
+.nomeProprietario {
+    font-size: 13px;
+    font-weight: 600;
+    color: #555555;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(23, 23, 23, 0.08);
+}
+
+.relatoHistoria {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.55;
+    color: #2b2b2b;
+}
+
+
+/* ============================================================
    PLANOS
 ============================================================ */
 
@@ -1263,6 +1449,12 @@
         font-size: 15px;
     }
 
+    .historiasGrid {
+        grid-template-columns: 1fr;
+        max-width: 540px;
+        margin: 0 auto;
+    }
+
     .planosDeEntrega {
         flex-direction: column;
     }
@@ -1366,6 +1558,14 @@
 
     .setaSaibaMais {
         font-size: 24px;
+    }
+
+    .secaoHistorias {
+        padding: 60px 20px;
+    }
+
+    .historiasHeader h2 {
+        font-size: 28px;
     }
 
     .informacaoConteiner {

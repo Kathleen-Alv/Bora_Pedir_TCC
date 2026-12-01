@@ -484,24 +484,6 @@ export function Perfil() {
     }
 
     // ======================================================
-    // EXCLUIR CONTA
-    // ======================================================
-
-    function handleExcluirConta() {
-        const confirmar = window.confirm(
-            "Deseja realmente solicitar a exclusão da sua conta?"
-        );
-
-        if (!confirmar) {
-            return;
-        }
-
-        window.alert(
-            "A exclusão ainda não está implementada. Nenhum dado foi excluído."
-        );
-    }
-
-    // ======================================================
     // ESTADO DE CARREGAMENTO
     // ======================================================
 
@@ -875,17 +857,7 @@ export function Perfil() {
                 </div>
             </section>
 
-            {/* EXCLUSÃO DA CONTA */}
-
-            <section className={styles.excluirContaContainer}>
-                <button
-                    type="button"
-                    className={styles.botaoExcluirConta}
-                    onClick={handleExcluirConta}
-                >
-                    Excluir conta
-                </button>
-            </section>
+         
 
             {/* MODAL DE EDIÇÃO DAS INFORMAÇÕES */}
 

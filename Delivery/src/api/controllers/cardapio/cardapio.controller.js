@@ -1,5 +1,11 @@
 import { db } from "../../../configBancoDeDados/database.js";
 
+
+
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+
 /* CARDAPIO DA GESTÃO DO PEDIDO <<  */
 
 // ================================================================
@@ -623,17 +629,17 @@ export const listarItensPublicos = async (req, res) => {
                         : 0;
 
                 return {
-                    id: Number(item.id),
-                    categoria_id: Number(item.categoria_id),
-                    nome: item.nome,
-                    foto: item.foto,
-                    preco: precoOriginal,
-                    preco_promocional: emPromocao ? precoPromo : null,
-                    preco_final: emPromocao ? precoPromo : precoOriginal,
-                    em_promocao: emPromocao,
-                    percentual_desconto: percentualDesconto,
-                    descricao: item.descricao,
-                    disponivel: Boolean(item.disponivel)
+                     id: Number(item.id),
+                        categoria_id: Number(item.categoria_id),
+                        nome: item.nome,
+                        foto: item.foto || null,
+                        preco: precoOriginal,
+                        preco_promocional: emPromocao ? precoPromo : null,
+                        preco_final: emPromocao ? precoPromo : precoOriginal,
+                        em_promocao: emPromocao,
+                        percentual_desconto: percentualDesconto,
+                        descricao: item.descricao,
+                        disponivel: Boolean(item.disponivel)
                 };
             })
         });
@@ -670,35 +676,21 @@ export const listarItensPublicos = async (req, res) => {
 //
 // ================================================================
 
-export async function criarItem(req, res) {
+// ================================================================
+// CRIAR ITEM
+// ================================================================
 
+export async function criarItem(req, res) {
     let conexao;
 
     try {
-
-        // ========================================================
-        // COMÉRCIO DO TOKEN
-        // ========================================================
-
-        const comercioId =
-            req.usuario.comercio_id;
-
+        const comercioId = req.usuario?.comercio_id;
 
         if (!comercioId) {
-
             return res.status(403).json({
-
-                message:
-                    'Comércio não identificado no token.'
-
+                message: "Comércio não identificado no token."
             });
-
         }
-
-
-        // ========================================================
-        // DADOS DO FORM DATA
-        // ========================================================
 
         const {
             categoria_id,
@@ -708,273 +700,133 @@ export async function criarItem(req, res) {
             fotoUrl
         } = req.body || {};
 
-
-        // ========================================================
-        // FOTO (UPLOAD MANUAL OU LINK DA BUSCA AUTOMÁTICA)
-        // ========================================================
-
-        let foto = null;
-
-
-        if (req.file) {
-
-            foto =
-                `/uploads/cardapio/${req.file.filename}`;
-
-        } else if (
-            fotoUrl &&
-            String(fotoUrl).trim()
-        ) {
-
-            foto =
-                String(fotoUrl).trim();
-
-        }
-
-
-        // ========================================================
-        // VALIDA CATEGORIA
-        // ========================================================
-
         if (!categoria_id) {
-
             return res.status(400).json({
-
-                message:
-                    'A categoria é obrigatória.'
-
+                message: "A categoria é obrigatória."
             });
-
         }
 
-
-        // ========================================================
-        // VALIDA NOME
-        // ========================================================
-
-        if (
-            !nome ||
-            !nome.trim()
-        ) {
-
+        if (!nome || !String(nome).trim()) {
             return res.status(400).json({
-
-                message:
-                    'O nome do item é obrigatório.'
-
+                message: "O nome do item é obrigatório."
             });
-
         }
 
-
-        // ========================================================
-        // VALIDA PREÇO
-        // ========================================================
+        const precoNumerico = Number(
+            String(preco ?? "").replace(",", ".")
+        );
 
         if (
             preco === undefined ||
             preco === null ||
-            preco === ''
-        ) {
-
-            return res.status(400).json({
-
-                message:
-                    'O preço do item é obrigatório.'
-
-            });
-
-        }
-
-
-        const precoNumerico =
-            Number(
-                String(preco).replace(',', '.')
-            );
-
-
-        if (
-            Number.isNaN(precoNumerico) ||
+            preco === "" ||
+            !Number.isFinite(precoNumerico) ||
             precoNumerico <= 0
         ) {
-
             return res.status(400).json({
-
-                message:
-                    'O preço do item é inválido.'
-
+                message: "O preço do item é inválido."
             });
-
         }
 
-
         // ========================================================
-        // CONEXÃO COM BANCO
-        // ========================================================
-
-        conexao =
-            await db.getConnection();
-
-
-        // ========================================================
-        // VERIFICA CATEGORIA
-        // ========================================================
-        //
-        // Aqui garantimos que a categoria realmente pertence
-        // ao comércio que está fazendo a requisição.
-        //
+        // FOTO MANUAL OU AUTOMÁTICA
         // ========================================================
 
-        const categorias =
-            await conexao.query(
-                `
-                SELECT
-                    cc.id,
-                    cc.cardapio_id
-                FROM categorias_cardapio cc
-                INNER JOIN cardapios c
-                    ON c.id = cc.cardapio_id
-                WHERE
-                    cc.id = ?
-                    AND c.comercio_id = ?
-                LIMIT 1
-                `,
-                [
-                    Number(categoria_id),
-                    comercioId
-                ]
-            );
+        let foto = null;
 
+        if (req.file) {
+            // Foto enviada pelo computador.
+            foto = `/uploads/cardapio/${req.file.filename}`;
 
-        if (
-            !categorias ||
-            categorias.length === 0
-        ) {
-
-            return res.status(404).json({
-
-                message:
-                    'Categoria não encontrada para este comércio.'
-
-            });
-
+        } else if (fotoUrl && String(fotoUrl).trim()) {
+            // Foto escolhida na busca automática.
+            foto = await salvarFotoAutomatica(fotoUrl);
         }
 
-
         // ========================================================
-        // CRIA ITEM NO BANCO
-        // ========================================================
-
-        const resultado =
-            await conexao.query(
-                `
-                INSERT INTO itens_cardapio
-                (
-                    categoria_id,
-                    nome,
-                    foto,
-                    preco,
-                    descricao,
-                    disponivel
-                )
-                VALUES
-                (?, ?, ?, ?, ?, ?)
-                `,
-                [
-                    Number(categoria_id),
-
-                    nome.trim(),
-
-                    foto,
-
-                    precoNumerico,
-
-                    descricao &&
-                    descricao.trim()
-                        ? descricao.trim()
-                        : null,
-
-                    true
-                ]
-            );
-
-
-        // ========================================================
-        // ITEM CRIADO
+        // BANCO DE DADOS
         // ========================================================
 
-        const itemCriado = {
+        conexao = await db.getConnection();
 
-            id:
-                Number(
-                    resultado.insertId
-                ),
-
-            categoria_id:
-                Number(
-                    categoria_id
-                ),
-
-            nome:
-                nome.trim(),
-
-            foto:
-                foto,
-
-            preco:
-                precoNumerico,
-
-            descricao:
-                descricao &&
-                descricao.trim()
-                    ? descricao.trim()
-                    : null,
-
-            disponivel:
-                true
-
-        };
-
-
-        // ========================================================
-        // RESPOSTA
-        // ========================================================
-
-        return res.status(201).json({
-
-            message:
-                'Item criado com sucesso.',
-
-            item:
-                itemCriado
-
-        });
-
-
-    } catch (error) {
-
-        console.error(
-            'Erro ao criar item:',
-            error
+        const categorias = await conexao.query(
+            `
+            SELECT
+                cc.id
+            FROM categorias_cardapio cc
+            INNER JOIN cardapios c
+                ON c.id = cc.cardapio_id
+            WHERE
+                cc.id = ?
+                AND c.comercio_id = ?
+            LIMIT 1
+            `,
+            [
+                Number(categoria_id),
+                comercioId
+            ]
         );
 
+        if (!categorias.length) {
+            return res.status(404).json({
+                message: "Categoria não encontrada para este comércio."
+            });
+        }
 
-        return res.status(500).json({
+        const resultado = await conexao.query(
+            `
+            INSERT INTO itens_cardapio
+            (
+                categoria_id,
+                nome,
+                foto,
+                preco,
+                descricao,
+                disponivel
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            `,
+            [
+                Number(categoria_id),
+                String(nome).trim(),
+                foto,
+                precoNumerico,
+                descricao && String(descricao).trim()
+                    ? String(descricao).trim()
+                    : null,
+                true
+            ]
+        );
 
-            message:
-                'Erro interno ao criar item.'
+        const itemCriado = {
+            id: Number(resultado.insertId),
+            categoria_id: Number(categoria_id),
+            nome: String(nome).trim(),
+            foto,
+            preco: precoNumerico,
+            descricao: descricao && String(descricao).trim()
+                ? String(descricao).trim()
+                : null,
+            disponivel: true
+        };
 
+        return res.status(201).json({
+            message: "Item criado com sucesso.",
+            item: itemCriado
         });
 
+    } catch (error) {
+        console.error("Erro ao criar item:", error);
+
+        return res.status(error.statusCode || 500).json({
+            message: error.message || "Erro interno ao criar item."
+        });
 
     } finally {
-
         if (conexao) {
             conexao.release();
         }
-
     }
-
 }
 
 export async function buscarFotosAutomaticas(req, res) {
@@ -1291,135 +1143,77 @@ export async function listarItens(req, res) {
 //
 // ================================================================
 
-export async function alterarItem(req, res) {
+// ================================================================
+// ALTERAR ITEM
+// ================================================================
 
+export async function alterarItem(req, res) {
     let conexao;
 
     try {
-
-        // ========================================================
-        // COMÉRCIO DO TOKEN
-        // ========================================================
-
-        const comercioId =
-            req.usuario.comercio_id;
-
+        const comercioId = req.usuario?.comercio_id;
+        const itemId = Number(req.params.id);
 
         if (!comercioId) {
-
             return res.status(403).json({
-
-                message:
-                    'Comércio não identificado no token.'
-
+                message: "Comércio não identificado no token."
             });
-
         }
 
-
-        // ========================================================
-        // ID DO ITEM
-        // ========================================================
-
-        const itemId =
-            Number(req.params.id);
-
-
-        if (
-            !itemId ||
-            Number.isNaN(itemId)
-        ) {
-
+        if (!Number.isInteger(itemId) || itemId <= 0) {
             return res.status(400).json({
-
-                message:
-                    'ID do item inválido.'
-
+                message: "ID do item inválido."
             });
-
         }
-
-
-        // ========================================================
-        // DADOS
-        // ========================================================
 
         const {
             categoria_id,
             nome,
             preco,
             descricao,
-            disponivel
+            disponivel,
+            fotoUrl
         } = req.body || {};
 
+        conexao = await db.getConnection();
 
         // ========================================================
-        // CONEXÃO
+        // BUSCAR ITEM E VALIDAR PROPRIEDADE
         // ========================================================
 
-        conexao =
-            await db.getConnection();
+        const itens = await conexao.query(
+            `
+            SELECT
+                ic.id,
+                ic.categoria_id,
+                ic.nome,
+                ic.foto,
+                ic.preco,
+                ic.descricao,
+                ic.disponivel
+            FROM itens_cardapio ic
+            INNER JOIN categorias_cardapio cc
+                ON cc.id = ic.categoria_id
+            INNER JOIN cardapios c
+                ON c.id = cc.cardapio_id
+            WHERE
+                ic.id = ?
+                AND c.comercio_id = ?
+            LIMIT 1
+            `,
+            [
+                itemId,
+                comercioId
+            ]
+        );
 
-
-        // ========================================================
-        // BUSCA O ITEM
-        // ========================================================
-        //
-        // Também verifica se o item pertence ao comércio
-        // autenticado.
-        //
-        // ========================================================
-
-        const itens =
-            await conexao.query(
-                `
-                SELECT
-                    ic.id,
-                    ic.categoria_id,
-                    ic.nome,
-                    ic.foto,
-                    ic.preco,
-                    ic.descricao,
-                    ic.disponivel
-                FROM itens_cardapio ic
-                INNER JOIN categorias_cardapio cc
-                    ON cc.id = ic.categoria_id
-                INNER JOIN cardapios c
-                    ON c.id = cc.cardapio_id
-                WHERE
-                    ic.id = ?
-                    AND c.comercio_id = ?
-                LIMIT 1
-                `,
-                [
-                    itemId,
-                    comercioId
-                ]
-            );
-
-
-        // ========================================================
-        // ITEM NÃO ENCONTRADO
-        // ========================================================
-
-        if (
-            !itens ||
-            itens.length === 0
-        ) {
-
+        if (!itens.length) {
             return res.status(404).json({
-
-                message:
-                    'Item não encontrado para este comércio.'
-
+                message: "Item não encontrado para este comércio."
             });
-
         }
 
-
-        const itemAtual =
-            itens[0];
-
+        const itemAtual = itens[0];
 
         // ========================================================
         // CATEGORIA
@@ -1428,195 +1222,119 @@ export async function alterarItem(req, res) {
         const categoriaFinal =
             categoria_id !== undefined &&
             categoria_id !== null &&
-            categoria_id !== ''
+            categoria_id !== ""
                 ? Number(categoria_id)
                 : Number(itemAtual.categoria_id);
 
-
         if (
-            !categoriaFinal ||
-            Number.isNaN(categoriaFinal)
+            !Number.isInteger(categoriaFinal) ||
+            categoriaFinal <= 0
         ) {
-
             return res.status(400).json({
-
-                message:
-                    'A categoria é obrigatória.'
-
+                message: "A categoria é inválida."
             });
-
         }
 
+        const categorias = await conexao.query(
+            `
+            SELECT cc.id
+            FROM categorias_cardapio cc
+            INNER JOIN cardapios c
+                ON c.id = cc.cardapio_id
+            WHERE
+                cc.id = ?
+                AND c.comercio_id = ?
+            LIMIT 1
+            `,
+            [
+                categoriaFinal,
+                comercioId
+            ]
+        );
 
-        // ========================================================
-        // VERIFICA SE A CATEGORIA PERTENCE AO COMÉRCIO
-        // ========================================================
-
-        const categorias =
-            await conexao.query(
-                `
-                SELECT
-                    cc.id
-                FROM categorias_cardapio cc
-                INNER JOIN cardapios c
-                    ON c.id = cc.cardapio_id
-                WHERE
-                    cc.id = ?
-                    AND c.comercio_id = ?
-                LIMIT 1
-                `,
-                [
-                    categoriaFinal,
-                    comercioId
-                ]
-            );
-
-
-        if (
-            !categorias ||
-            categorias.length === 0
-        ) {
-
+        if (!categorias.length) {
             return res.status(404).json({
-
-                message:
-                    'Categoria não encontrada para este comércio.'
-
+                message: "Categoria não encontrada para este comércio."
             });
-
         }
-
 
         // ========================================================
         // NOME
         // ========================================================
 
-        const nomeFinal =
-            nome !== undefined
-                ? String(nome).trim()
-                : String(itemAtual.nome).trim();
-
+        const nomeFinal = nome !== undefined
+            ? String(nome).trim()
+            : String(itemAtual.nome).trim();
 
         if (!nomeFinal) {
-
             return res.status(400).json({
-
-                message:
-                    'O nome do item é obrigatório.'
-
+                message: "O nome do item é obrigatório."
             });
-
         }
-
 
         // ========================================================
         // PREÇO
         // ========================================================
 
-        let precoFinal;
-
-
-        if (
+        const precoFinal =
             preco === undefined ||
             preco === null ||
-            preco === ''
-        ) {
-
-            precoFinal =
-                Number(itemAtual.preco);
-
-        } else {
-
-            precoFinal =
-                Number(
-                    String(preco).replace(',', '.')
-                );
-
-        }
-
+            preco === ""
+                ? Number(itemAtual.preco)
+                : Number(String(preco).replace(",", "."));
 
         if (
-            Number.isNaN(precoFinal) ||
+            !Number.isFinite(precoFinal) ||
             precoFinal <= 0
         ) {
-
             return res.status(400).json({
-
-                message:
-                    'O preço do item é inválido.'
-
+                message: "O preço do item é inválido."
             });
-
         }
-
 
         // ========================================================
         // DESCRIÇÃO
         // ========================================================
 
-        let descricaoFinal;
-
-
-        if (descricao !== undefined) {
-
-            descricaoFinal =
+        const descricaoFinal = descricao !== undefined
+            ? (
                 String(descricao).trim()
                     ? String(descricao).trim()
-                    : null;
-
-        } else {
-
-            descricaoFinal =
-                itemAtual.descricao || null;
-
-        }
-
+                    : null
+            )
+            : itemAtual.descricao || null;
 
         // ========================================================
         // DISPONIBILIDADE
         // ========================================================
 
-        let disponivelFinal;
+        let disponivelFinal = Boolean(itemAtual.disponivel);
 
-
-        if (disponivel === undefined) {
-
-            disponivelFinal =
-                Boolean(itemAtual.disponivel);
-
-        } else {
-
+        if (disponivel !== undefined) {
             disponivelFinal =
                 disponivel === true ||
                 disponivel === 1 ||
-                disponivel === '1' ||
-                disponivel === 'true';
-
+                disponivel === "1" ||
+                disponivel === "true";
         }
-
 
         // ========================================================
         // FOTO
         // ========================================================
 
-        let fotoFinal =
-            itemAtual.foto || null;
-
-
-        // --------------------------------------------------------
-        // SE FOI ENVIADA UMA NOVA FOTO
-        // --------------------------------------------------------
+        let fotoFinal = itemAtual.foto || null;
 
         if (req.file) {
+            // Nova foto manual.
+            fotoFinal = `/uploads/cardapio/${req.file.filename}`;
 
-            fotoFinal =
-                `/uploads/cardapio/${req.file.filename}`;
-
+        } else if (fotoUrl && String(fotoUrl).trim()) {
+            // Nova foto automática, salva localmente.
+            fotoFinal = await salvarFotoAutomatica(fotoUrl);
         }
 
-
         // ========================================================
-        // ATUALIZA ITEM
+        // ATUALIZAR ITEM
         // ========================================================
 
         await conexao.query(
@@ -1629,8 +1347,7 @@ export async function alterarItem(req, res) {
                 preco = ?,
                 descricao = ?,
                 disponivel = ?
-            WHERE
-                id = ?
+            WHERE id = ?
             `,
             [
                 categoriaFinal,
@@ -1643,109 +1360,35 @@ export async function alterarItem(req, res) {
             ]
         );
 
-
         // ========================================================
-        // BUSCA ITEM ATUALIZADO
-        // ========================================================
-
-        const itemAtualizado =
-            await conexao.query(
-                `
-                SELECT
-                    id,
-                    categoria_id,
-                    nome,
-                    foto,
-                    preco,
-                    descricao,
-                    disponivel
-                FROM itens_cardapio
-                WHERE id = ?
-                LIMIT 1
-                `,
-                [
-                    itemId
-                ]
-            );
-
-
-        // ========================================================
-        // FORMATA ITEM
-        // ========================================================
-
-        const itemFormatado = {
-
-            id:
-                Number(
-                    itemAtualizado[0].id
-                ),
-
-            categoria_id:
-                Number(
-                    itemAtualizado[0].categoria_id
-                ),
-
-            nome:
-                itemAtualizado[0].nome,
-
-            foto:
-                itemAtualizado[0].foto || null,
-
-            preco:
-                Number(
-                    itemAtualizado[0].preco
-                ),
-
-            descricao:
-                itemAtualizado[0].descricao || null,
-
-            disponivel:
-                Boolean(
-                    itemAtualizado[0].disponivel
-                )
-
-        };
-
-
-        // ========================================================
-        // RESPOSTA
+        // RETORNAR ITEM ATUALIZADO
         // ========================================================
 
         return res.status(200).json({
-
-            message:
-                'Item alterado com sucesso.',
-
-            item:
-                itemFormatado
-
+            message: "Item alterado com sucesso.",
+            item: {
+                id: itemId,
+                categoria_id: categoriaFinal,
+                nome: nomeFinal,
+                foto: fotoFinal,
+                preco: precoFinal,
+                descricao: descricaoFinal,
+                disponivel: disponivelFinal
+            }
         });
-
 
     } catch (error) {
+        console.error("Erro ao alterar item:", error);
 
-        console.error(
-            'Erro ao alterar item:',
-            error
-        );
-
-
-        return res.status(500).json({
-
-            message:
-                'Erro interno ao alterar item.'
-
+        return res.status(error.statusCode || 500).json({
+            message: error.message || "Erro interno ao alterar item."
         });
 
-
     } finally {
-
         if (conexao) {
             conexao.release();
         }
-
     }
-
 }
 
 
@@ -3120,4 +2763,140 @@ export async function excluirCategoria(req, res) {
 
     }
 
+}
+
+
+// ================================================================
+// SALVAR FOTO AUTOMÁTICA NO SERVIDOR
+// ================================================================
+
+async function salvarFotoAutomatica(fotoUrl) {
+    if (!fotoUrl || !String(fotoUrl).trim()) {
+        return null;
+    }
+
+    let url;
+
+    try {
+        url = new URL(String(fotoUrl).trim());
+    } catch {
+        throw new Error("O endereço da imagem é inválido.");
+    }
+
+    // Aceita somente HTTP e HTTPS.
+    if (!["http:", "https:"].includes(url.protocol)) {
+        throw new Error("Protocolo de imagem não permitido.");
+    }
+
+    // Evita endereços locais e credenciais embutidas na URL.
+    const hostname = url.hostname.toLowerCase();
+
+    if (
+        url.username ||
+        url.password ||
+        hostname === "localhost" ||
+        hostname.endsWith(".local") ||
+        hostname === "127.0.0.1" ||
+        hostname === "::1" ||
+        hostname.startsWith("192.168.") ||
+        hostname.startsWith("10.")
+    ) {
+        throw new Error("Endereço de imagem não permitido.");
+    }
+
+    const controller = new AbortController();
+
+    const timeout = setTimeout(() => {
+        controller.abort();
+    }, 15000);
+
+    try {
+        const resposta = await fetch(url, {
+            method: "GET",
+            redirect: "error",
+            signal: controller.signal,
+            headers: {
+                "User-Agent": "BoraPedir/1.0",
+                "Accept": "image/jpeg,image/png,image/webp"
+            }
+        });
+
+        if (!resposta.ok) {
+            throw new Error("Não foi possível baixar a imagem selecionada.");
+        }
+
+        const contentType = (
+            resposta.headers.get("content-type") || ""
+        ).split(";")[0].trim().toLowerCase();
+
+        const extensoesPermitidas = {
+            "image/jpeg": "jpg",
+            "image/png": "png",
+            "image/webp": "webp"
+        };
+
+        const extensao = extensoesPermitidas[contentType];
+
+        if (!extensao) {
+            throw new Error(
+                "A imagem selecionada precisa estar em JPG, PNG ou WEBP."
+            );
+        }
+
+        const tamanhoInformado = Number(
+            resposta.headers.get("content-length") || 0
+        );
+
+        const limiteBytes = 5 * 1024 * 1024;
+
+        if (tamanhoInformado > limiteBytes) {
+            throw new Error("A imagem selecionada ultrapassa 5 MB.");
+        }
+
+        const buffer = Buffer.from(await resposta.arrayBuffer());
+
+        if (!buffer.length || buffer.length > limiteBytes) {
+            throw new Error("A imagem está vazia ou ultrapassa 5 MB.");
+        }
+
+        // Verificação básica da assinatura do arquivo.
+        const assinaturaValida =
+            (contentType === "image/jpeg" &&
+                buffer[0] === 0xff &&
+                buffer[1] === 0xd8) ||
+            (contentType === "image/png" &&
+                buffer.subarray(0, 8).equals(
+                    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+                )) ||
+            (contentType === "image/webp" &&
+                buffer.toString("ascii", 0, 4) === "RIFF" &&
+                buffer.toString("ascii", 8, 12) === "WEBP");
+
+        if (!assinaturaValida) {
+            throw new Error("O arquivo recebido não é uma imagem válida.");
+        }
+
+        const pastaUploads = path.join(
+            process.cwd(),
+            "uploads",
+            "cardapio"
+        );
+
+        await fs.mkdir(pastaUploads, { recursive: true });
+
+        const nomeArquivo = `${randomUUID()}.${extensao}`;
+
+        const caminhoArquivo = path.join(
+            pastaUploads,
+            nomeArquivo
+        );
+
+        await fs.writeFile(caminhoArquivo, buffer);
+
+        // O mesmo padrão usado pelas imagens manuais.
+        return `/uploads/cardapio/${nomeArquivo}`;
+
+    } finally {
+        clearTimeout(timeout);
+    }
 }

@@ -56,6 +56,11 @@ class _PerfilComercioState extends State<PerfilComercio> {
   bool _carregandoHorarios = true;
   bool _lojaAberta = false;
 
+  bool _carregandoAvaliacoes = true;
+
+  double _mediaAvaliacoes = 0;
+  int _quantidadeAvaliacoes = 0;
+
   String _mensagemStatus = '';
   String _horarioHoje = 'Ver horários';
 
@@ -64,7 +69,9 @@ class _PerfilComercioState extends State<PerfilComercio> {
   @override
   void initState() {
     super.initState();
+
     _buscarHorariosEStatus();
+    _buscarAvaliacoesResumo();
   }
 
   // =========================================================
@@ -153,6 +160,79 @@ class _PerfilComercioState extends State<PerfilComercio> {
         _carregandoHorarios = false;
         _lojaAberta = false;
         _horarioHoje = 'Ver horários';
+      });
+    }
+  }
+
+  // =========================================================
+  // BUSCAR MÉDIA REAL DAS AVALIAÇÕES
+  // =========================================================
+
+  Future<void> _buscarAvaliacoesResumo() async {
+    try {
+      final baseUrl = ComercioService.baseUrl.replaceFirst(
+        RegExp(r'/$'),
+        '',
+      );
+
+      final resposta = await http.get(
+        Uri.parse(
+          '$baseUrl/api/pedidos/comercio/${widget.comercioId}/avaliacoes',
+        ),
+      );
+
+      if (resposta.statusCode != 200) {
+        throw Exception(
+          'Erro ao buscar avaliações: ${resposta.statusCode}',
+        );
+      }
+
+      final dynamic dadosDecodificados = jsonDecode(resposta.body);
+
+      if (dadosDecodificados is! Map) {
+        throw const FormatException(
+          'Resposta de avaliações inválida.',
+        );
+      }
+
+      final Map<String, dynamic> dados =
+          Map<String, dynamic>.from(dadosDecodificados);
+
+      if (dados['sucesso'] != true) {
+        throw Exception(
+          dados['mensagem']?.toString() ??
+              'Não foi possível carregar as avaliações.',
+        );
+      }
+
+      final double media = double.tryParse(
+            dados['media']?.toString() ?? '',
+          ) ??
+          0;
+
+      final int quantidade = int.tryParse(
+            dados['quantidade']?.toString() ?? '',
+          ) ??
+          0;
+
+      if (!mounted) return;
+
+      setState(() {
+        _mediaAvaliacoes = media;
+        _quantidadeAvaliacoes = quantidade;
+        _carregandoAvaliacoes = false;
+      });
+    } catch (e) {
+      debugPrint(
+        'ERRO AO BUSCAR MÉDIA DAS AVALIAÇÕES: $e',
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _mediaAvaliacoes = 0;
+        _quantidadeAvaliacoes = 0;
+        _carregandoAvaliacoes = false;
       });
     }
   }
@@ -531,6 +611,9 @@ class _PerfilComercioState extends State<PerfilComercio> {
                     child: _AvaliacaoComercio(
                       onTap: () =>
                           _abrirAvaliacoes(context),
+                      media: _mediaAvaliacoes,
+                      quantidade: _quantidadeAvaliacoes,
+                      carregando: _carregandoAvaliacoes,
                     ),
                   ),
 
@@ -826,13 +909,25 @@ class _InformacaoComercio extends StatelessWidget {
 
 class _AvaliacaoComercio extends StatelessWidget {
   final VoidCallback onTap;
+  final double media;
+  final int quantidade;
+  final bool carregando;
 
   const _AvaliacaoComercio({
     required this.onTap,
+    required this.media,
+    required this.quantidade,
+    required this.carregando,
   });
 
   @override
   Widget build(BuildContext context) {
+    final String textoNota = carregando
+        ? '...'
+        : quantidade > 0
+            ? media.toStringAsFixed(1).replaceAll('.', ',')
+            : 'Sem notas';
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -866,27 +961,16 @@ class _AvaliacaoComercio extends StatelessWidget {
 
               const SizedBox(height: 3),
 
-              const Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.star,
-                    color: Color(0xFFFFC83D),
-                    size: 15,
-                  ),
-
-                  SizedBox(width: 3),
-
-                  Text(
-                    '4,9',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF333333),
-                    ),
-                  ),
-                ],
+              Text(
+                textoNota,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF333333),
+                ),
               ),
             ],
           ),

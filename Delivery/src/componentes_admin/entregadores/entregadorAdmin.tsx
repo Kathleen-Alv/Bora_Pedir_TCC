@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-
 import styles from './entregadorAdmin.module.css';
 
 type Cadastro = {
@@ -10,6 +9,7 @@ type Cadastro = {
   cnh: string;
   data_nascimento: string;
   placa: string;
+  email: string;
   situacao_cadastral:
     | 'PENDENTE'
     | 'APROVADO'
@@ -21,22 +21,17 @@ type Cadastro = {
 
 export function EntregadorAdmin() {
   const [cadastros, setCadastros] = useState<Cadastro[]>([]);
-
   const [cadastroSelecionado, setCadastroSelecionado] =
     useState<Cadastro | null>(null);
-
   const [modoRejeicao, setModoRejeicao] = useState(false);
-
   const [motivoRejeicao, setMotivoRejeicao] = useState('');
-
   const [carregando, setCarregando] = useState(true);
-
+  const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState(false);
 
   // =========================
   // BUSCAR ENTREGADORES
   // =========================
-
   useEffect(() => {
     async function buscarEntregadores() {
       try {
@@ -51,18 +46,11 @@ export function EntregadorAdmin() {
         }
 
         const dados: Cadastro[] = await resposta.json();
-
         setCadastros(dados);
         setErro(false);
-
       } catch (erro) {
-        console.error(
-          'Erro ao carregar entregadores:',
-          erro
-        );
-
+        console.error('Erro ao carregar entregadores:', erro);
         setErro(true);
-
       } finally {
         setCarregando(false);
       }
@@ -74,56 +62,43 @@ export function EntregadorAdmin() {
   // =========================
   // APROVAR
   // =========================
+  async function aprovarCadastro() {
+    if (!cadastroSelecionado || enviando) return;
 
-async function aprovarCadastro() {
+    try {
+      setEnviando(true);
 
-  if (!cadastroSelecionado) return;
+      const resposta = await fetch(
+        `http://localhost:3000/api/admin/entregadores/${cadastroSelecionado.id}/aprovar`,
+        {
+          method: 'PATCH'
+        }
+      );
 
-  try {
-
-    const resposta = await fetch(
-      `http://localhost:3000/api/admin/entregadores/${cadastroSelecionado.id}/aprovar`,
-      {
-        method: 'PATCH'
+      if (!resposta.ok) {
+        throw new Error('Erro ao aprovar entregador');
       }
-    );
 
-    if (!resposta.ok) {
-      throw new Error('Erro ao aprovar entregador');
+      setCadastros((cadastrosAtuais) =>
+        cadastrosAtuais.filter(
+          (cadastro) => cadastro.id !== cadastroSelecionado.id
+        )
+      );
+
+      fecharModal();
+    } catch (erro) {
+      console.error('Erro ao aprovar entregador:', erro);
+    } finally {
+      setEnviando(false);
     }
-
-    // Se o banco aprovou, remove da lista de pendentes
-    setCadastros((cadastrosAtuais) =>
-      cadastrosAtuais.filter(
-        (cadastro) =>
-          cadastro.id !== cadastroSelecionado.id
-      )
-    );
-
-    // Fecha o modal
-    setCadastroSelecionado(null);
-
-  } catch (erro) {
-
-    console.error(
-      'Erro ao aprovar comércio:',
-      erro
-    );
-
   }
-}
 
   // =========================
-  // ABRIR REJEIÇÃO
+  // ABRIR / CANCELAR REJEIÇÃO
   // =========================
-
   function abrirRejeicao() {
     setModoRejeicao(true);
   }
-
-  // =========================
-  // CANCELAR REJEIÇÃO
-  // =========================
 
   function cancelarRejeicao() {
     setModoRejeicao(false);
@@ -131,417 +106,264 @@ async function aprovarCadastro() {
   }
 
   // =========================
-  // REJEITAR
+  // REJEITAR (SUSPENDER)
   // =========================
-
-  function rejeitarCadastro() {
-    if (!cadastroSelecionado) return;
-
+  async function rejeitarCadastro() {
+    if (!cadastroSelecionado || enviando) return;
     if (!motivoRejeicao.trim()) return;
 
-    setCadastros((cadastrosAtuais) =>
-      cadastrosAtuais.filter(
-        (cadastro) =>
-          cadastro.id !== cadastroSelecionado.id
-      )
-    );
+    try {
+      setEnviando(true);
 
-    setCadastroSelecionado(null);
+      const resposta = await fetch(
+        `http://localhost:3000/api/admin/entregadores/${cadastroSelecionado.id}/suspender`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            motivo: motivoRejeicao.trim()
+          })
+        }
+      );
 
-    setModoRejeicao(false);
+      if (!resposta.ok) {
+        throw new Error('Erro ao suspender entregador');
+      }
 
-    setMotivoRejeicao('');
+      setCadastros((cadastrosAtuais) =>
+        cadastrosAtuais.filter(
+          (cadastro) => cadastro.id !== cadastroSelecionado.id
+        )
+      );
+
+      fecharModal();
+    } catch (erro) {
+      console.error('Erro ao suspender entregador:', erro);
+    } finally {
+      setEnviando(false);
+    }
   }
 
   // =========================
   // FECHAR MODAL
   // =========================
-
   function fecharModal() {
     setCadastroSelecionado(null);
-
     setModoRejeicao(false);
-
     setMotivoRejeicao('');
   }
 
   // =========================
   // FORMATAR DATA
   // =========================
-
   function formatarData(data: string) {
     return new Date(data).toLocaleDateString('pt-BR');
   }
 
-  // =========================
-  // CARREGANDO
-  // =========================
-
   if (carregando) {
     return (
       <div className={styles.container}>
-
         <div className={styles.topo}>
           <div>
             <h1>Análise de Entregadores</h1>
-
-            <p>
-              Analise os cadastros enviados pelos entregadores.
-            </p>
+            <p>Analise os cadastros enviados pelos entregadores.</p>
           </div>
         </div>
-
         <p>Carregando cadastros...</p>
-
       </div>
     );
   }
 
-  // =========================
-  // ERRO
-  // =========================
-
   if (erro) {
     return (
       <div className={styles.container}>
-
         <div className={styles.topo}>
           <div>
             <h1>Análise de Entregadores</h1>
-
-            <p>
-              Analise os cadastros enviados pelos entregadores.
-            </p>
+            <p>Analise os cadastros enviados pelos entregadores.</p>
           </div>
         </div>
-
-        <p>
-          Não foi possível carregar os cadastros.
-        </p>
-
+        <p>Não foi possível carregar os cadastros.</p>
       </div>
     );
   }
 
   return (
     <div className={styles.container}>
-
-      {/* =========================
-          TOPO
-      ========================= */}
-
+      {/* TOPO */}
       <div className={styles.topo}>
-
         <div>
           <h1>Análise de Entregadores</h1>
-
-          <p>
-            Analise os cadastros enviados pelos entregadores.
-          </p>
+          <p>Analise os cadastros enviados pelos entregadores.</p>
         </div>
-
       </div>
 
-      {/* =========================
-          LISTA
-      ========================= */}
-
+      {/* LISTA */}
       <div className={styles.lista}>
-
         <div className={styles.listaHeader}>
-
           <span>ID</span>
-
           <span>Entregador</span>
-
           <span>Status</span>
-
           <span>Data</span>
-
           <span></span>
-
         </div>
 
         {cadastros.length === 0 ? (
-
           <div>
-            <p>
-              Não existem cadastros pendentes.
-            </p>
+            <p>Não existem cadastros pendentes.</p>
           </div>
-
         ) : (
-
           cadastros.map((cadastro) => (
-
             <button
               key={cadastro.id}
               className={styles.linha}
-              onClick={() =>
-                setCadastroSelecionado(cadastro)
-              }
+              onClick={() => setCadastroSelecionado(cadastro)}
             >
-
-              <span className={styles.id}>
-                #{cadastro.id}
-              </span>
-
+              <span className={styles.id}>#{cadastro.id}</span>
               <span className={styles.nome}>
                 {cadastro.nome}
+                <small style={{ display: 'block', opacity: 0.7, fontWeight: 'normal' }}>
+                  {cadastro.email}
+                </small>
               </span>
-
               <span>
-
                 <span
                   className={`${styles.status} ${
-                    cadastro.situacao_cadastral ===
-                    'PENDENTE'
+                    cadastro.situacao_cadastral === 'PENDENTE'
                       ? styles.pendente
-                      : cadastro.situacao_cadastral ===
-                        'APROVADO'
+                      : cadastro.situacao_cadastral === 'APROVADO'
                       ? styles.aprovado
                       : styles.rejeitado
                   }`}
                 >
                   {cadastro.situacao_cadastral}
                 </span>
-
               </span>
-
               <span className={styles.data}>
                 {formatarData(cadastro.criado_em)}
               </span>
-
-              <span className={styles.seta}>
-                →
-              </span>
-
+              <span className={styles.seta}>→</span>
             </button>
-
           ))
-
         )}
-
       </div>
 
-      {/* =========================
-          MODAL
-      ========================= */}
-
+      {/* MODAL */}
       {cadastroSelecionado && (
-
-        <div
-          className={styles.modalOverlay}
-          onClick={fecharModal}
-        >
-
+        <div className={styles.modalOverlay} onClick={fecharModal}>
           <div
             className={styles.modal}
-            onClick={(event) =>
-              event.stopPropagation()
-            }
+            onClick={(event) => event.stopPropagation()}
           >
-
-            {/* =========================
-                TOPO MODAL
-            ========================= */}
-
+            {/* TOPO MODAL */}
             <div className={styles.modalTopo}>
-
               <div>
-
-                <span className={styles.modalCategoria}>
-                  ENTREGADOR
-                </span>
-
-                <h2>
-                  {cadastroSelecionado.nome}
-                </h2>
-
+                <span className={styles.modalCategoria}>ENTREGADOR</span>
+                <h2>{cadastroSelecionado.nome}</h2>
               </div>
 
-              <button
-                className={styles.fechar}
-                onClick={fecharModal}
-              >
+              <button className={styles.fechar} onClick={fecharModal}>
                 ×
               </button>
-
             </div>
 
-            {/* =========================
-                STATUS
-            ========================= */}
-
+            {/* STATUS */}
             <div className={styles.modalStatus}>
-
-              <span>
-                ID: #{cadastroSelecionado.id}
-              </span>
-
+              <span>ID: #{cadastroSelecionado.id}</span>
               <span
                 className={`${styles.status} ${
-                  cadastroSelecionado.situacao_cadastral ===
-                  'PENDENTE'
+                  cadastroSelecionado.situacao_cadastral === 'PENDENTE'
                     ? styles.pendente
-                    : cadastroSelecionado.situacao_cadastral ===
-                      'APROVADO'
+                    : cadastroSelecionado.situacao_cadastral === 'APROVADO'
                     ? styles.aprovado
                     : styles.rejeitado
                 }`}
               >
                 {cadastroSelecionado.situacao_cadastral}
               </span>
-
             </div>
 
-            {/* =========================
-                INFORMAÇÕES
-            ========================= */}
-
+            {/* INFORMAÇÕES */}
             <div className={styles.informacoes}>
-
               <div className={styles.informacao}>
-
-                <span>
-                  Nome
-                </span>
-
-                <strong>
-                  {cadastroSelecionado.nome}
-                </strong>
-
+                <span>Nome</span>
+                <strong>{cadastroSelecionado.nome}</strong>
               </div>
 
               <div className={styles.informacao}>
-
-                <span>
-                  CPF
-                </span>
-
-                <strong>
-                  {cadastroSelecionado.cpf}
-                </strong>
-
+                <span>E-mail</span>
+                <strong>{cadastroSelecionado.email}</strong>
               </div>
 
               <div className={styles.informacao}>
-
-                <span>
-                  CNH
-                </span>
-
-                <strong>
-                  {cadastroSelecionado.cnh}
-                </strong>
-
+                <span>CPF</span>
+                <strong>{cadastroSelecionado.cpf}</strong>
               </div>
 
               <div className={styles.informacao}>
-
-                <span>
-                  Data de nascimento
-                </span>
-
-                <strong>
-                  {formatarData(
-                    cadastroSelecionado.data_nascimento
-                  )}
-                </strong>
-
+                <span>CNH</span>
+                <strong>{cadastroSelecionado.cnh}</strong>
               </div>
 
               <div className={styles.informacao}>
-
-                <span>
-                  Placa
-                </span>
-
-                <strong>
-                  {cadastroSelecionado.placa}
-                </strong>
-
+                <span>Data de nascimento</span>
+                <strong>{formatarData(cadastroSelecionado.data_nascimento)}</strong>
               </div>
 
               <div className={styles.informacao}>
-
-                <span>
-                  Data do cadastro
-                </span>
-
-                <strong>
-                  {formatarData(
-                    cadastroSelecionado.criado_em
-                  )}
-                </strong>
-
+                <span>Placa</span>
+                <strong>{cadastroSelecionado.placa}</strong>
               </div>
 
+              <div className={styles.informacao}>
+                <span>Data do cadastro</span>
+                <strong>{formatarData(cadastroSelecionado.criado_em)}</strong>
+              </div>
             </div>
 
-            {/* =========================
-                REJEIÇÃO
-            ========================= */}
-
+            {/* REJEIÇÃO / SUSPENSÃO */}
             {modoRejeicao && (
-
               <div className={styles.rejeicao}>
-
-                <label htmlFor="motivo">
-                  Motivo da rejeição
-                </label>
+                <label htmlFor="motivo">Motivo da rejeição / suspensão</label>
 
                 <textarea
                   id="motivo"
                   value={motivoRejeicao}
-                  onChange={(event) =>
-                    setMotivoRejeicao(
-                      event.target.value
-                    )
-                  }
-                  placeholder="Informe o motivo da rejeição..."
+                  onChange={(event) => setMotivoRejeicao(event.target.value)}
+                  placeholder="Informe o motivo..."
+                  disabled={enviando}
                 />
 
                 <div className={styles.acoesRejeicao}>
-
                   <button
                     className={styles.botaoCancelar}
                     onClick={cancelarRejeicao}
+                    disabled={enviando}
                   >
                     Cancelar
                   </button>
 
                   <button
-                    className={
-                      styles.botaoConfirmarRejeicao
-                    }
+                    className={styles.botaoConfirmarRejeicao}
                     onClick={rejeitarCadastro}
-                    disabled={
-                      !motivoRejeicao.trim()
-                    }
+                    disabled={!motivoRejeicao.trim() || enviando}
                   >
-                    Confirmar rejeição
+                    {enviando ? 'Enviando...' : 'Confirmar rejeição'}
                   </button>
-
                 </div>
-
               </div>
-
             )}
 
-            {/* =========================
-                AÇÕES
-            ========================= */}
-
+            {/* AÇÕES */}
             {!modoRejeicao &&
-              cadastroSelecionado.situacao_cadastral ===
-                'PENDENTE' && (
-
+              cadastroSelecionado.situacao_cadastral === 'PENDENTE' && (
                 <div className={styles.acoes}>
-
                   <button
                     className={styles.botaoRejeitar}
                     onClick={abrirRejeicao}
+                    disabled={enviando}
                   >
                     Rejeitar
                   </button>
@@ -549,20 +371,15 @@ async function aprovarCadastro() {
                   <button
                     className={styles.botaoAprovar}
                     onClick={aprovarCadastro}
+                    disabled={enviando}
                   >
-                    Aprovar
+                    {enviando ? 'Aprovando...' : 'Aprovar'}
                   </button>
-
                 </div>
-
               )}
-
           </div>
-
         </div>
-
       )}
-
     </div>
   );
 }

@@ -1,15 +1,73 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import styles from './cadastroComercio.module.css';
 import { Header } from '../../components/Header/header';
-import {Footer} from '../../components/Footer/footer';
+import { Footer } from '../../components/Footer/footer';
 import emailIcon from '../../assets/email.png';
 import cozinheira from '../../assets/cadastroComercio/loja1.png';
+
+// ================================================================
+// FOTOS DAS HISTÓRIAS DE SUCESSO
+// ================================================================
+import fotoHistoria1 from '../../assets/cadastroComercio/historia1.jpg';
+import fotoHistoria2 from '../../assets/cadastroComercio/historia2.jpg';
+import fotoHistoria3 from '../../assets/cadastroComercio/historia3.jpg';
 
 type CadastroComercioProps = {
     children?: React.ReactNode;
 };
 
+type HistoriaSucesso = {
+    id: number;
+    nome: string;
+    comercio: string;
+    categoria: string;
+    bairro: string;
+    resultado: string;
+    relato: string;
+    foto: string;
+};
+
+const historiasSucesso: HistoriaSucesso[] = [
+    {
+        id: 1,
+        nome: 'Carlos Eduardo',
+        comercio: 'Brava Burger',
+        categoria: 'Hamburgueria Artesanal',
+        bairro: 'Alphaville • Barueri',
+        resultado: '+65% nos pedidos do jantar',
+        relato: 'Antes a gente ficava refém de aplicativo que levava quase todo o lucro do lanche. Na Bora Pedir ajustamos nosso cardápio, reduzimos o tempo de entrega no bairro e hoje o delivery representa mais da metade do nosso faturamento.',
+        foto: fotoHistoria1,
+    },
+    {
+        id: 2,
+        nome: 'Marco Bellini',
+        comercio: 'Forno & Massa Pizzaria',
+        categoria: 'Pizzaria & Esfiharia',
+        bairro: 'Km 18 • Osasco',
+        resultado: '3x mais clientes recorrentes',
+        relato: 'O que mais pesou foi a transparência nas taxas e a facilidade de organizar os pedidos na sexta e no sábado à noite. Conquistamos clientes da região que hoje pedem toda semana direto pela plataforma.',
+        foto: fotoHistoria2,
+    },
+    {
+        id: 3,
+        nome: 'Sônia Maria Ferreira',
+        comercio: 'Tempero da Casa',
+        categoria: 'Marmitaria & Restaurante',
+        bairro: 'Vila Dirce • Carapicuíba',
+        resultado: 'Mais de 120 marmitas por dia',
+        relato: 'Comecei atendendo só o pessoal da rua no balcão. Depois que entrei na Bora Pedir, passei a atender empresas e moradores de vários bairros próximos sem precisar contratar equipe extra para gerenciar pedido.',
+        foto: fotoHistoria3,
+    },
+];
+
 export function CadastroComercial({ children }: CadastroComercioProps) {
+    // ================================================================
+    // GARANTE QUE A PÁGINA ABRA SEMPRE NO TOPO
+    // ================================================================
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, []);
+
     // ================================================================
     // CONTROLE DAS ETAPAS DO CADASTRO
     // ================================================================
@@ -385,7 +443,76 @@ export function CadastroComercial({ children }: CadastroComercioProps) {
                     </div>
                 </div>
             </div>
-            <Footer/>
+
+            {/* ============================================================
+                HISTÓRIAS DE SUCESSO DOS PARCEIROS
+            ============================================================ */}
+            <section className={styles.secaoHistorias}>
+                <div className={styles.historiasContainer}>
+                    
+                    <div className={styles.historiasHeader}>
+                        <span className={styles.tagHistorias}>Parceiros Reais</span>
+                        <h2>Quem já vende pela Bora Pedir</h2>
+                        <p>
+                            Conheça comerciantes que estruturaram o delivery,
+                            aumentaram o movimento e mantiveram a margem no caixa.
+                        </p>
+                    </div>
+
+                    <div className={styles.historiasGrid}>
+                        {historiasSucesso.map((historia) => (
+                            <article key={historia.id} className={styles.cardHistoria}>
+                                
+                                {/* BANNER DE FOTO DO COMÉRCIO / PROPRIETÁRIO */}
+                                <div className={styles.bannerFotoHistoria}>
+                                    {historia.foto ? (
+                                        <img
+                                            src={historia.foto}
+                                            alt={`${historia.nome} - ${historia.comercio}`}
+                                            className={styles.fotoHistoria}
+                                            draggable="false"
+                                        />
+                                    ) : (
+                                        <div className={styles.placeholderFoto}>
+                                            <span>Inserir foto ({historia.comercio})</span>
+                                            <small>Proporção recomendada: 16:9</small>
+                                        </div>
+                                    )}
+
+                                    <span className={styles.badgeResultado}>
+                                        {historia.resultado}
+                                    </span>
+                                </div>
+
+                                {/* CONTEÚDO DA HISTÓRIA */}
+                                <div className={styles.conteudoHistoria}>
+                                    <div className={styles.metaHistoria}>
+                                        <span className={styles.categoriaComercio}>
+                                            {historia.categoria}
+                                        </span>
+                                        <span className={styles.bairroComercio}>
+                                            {historia.bairro}
+                                        </span>
+                                    </div>
+
+                                    <h3>{historia.comercio}</h3>
+                                    <span className={styles.nomeProprietario}>
+                                        Por {historia.nome}
+                                    </span>
+
+                                    <p className={styles.relatoHistoria}>
+                                        “{historia.relato}”
+                                    </p>
+                                </div>
+
+                            </article>
+                        ))}
+                    </div>
+
+                </div>
+            </section>
+
+            <Footer />
 
             {children}
         </div>

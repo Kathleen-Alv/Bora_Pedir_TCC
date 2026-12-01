@@ -130,7 +130,25 @@ class _ModalConteudoState extends State<_ModalConteudo> {
     return int.tryParse(valor.toString());
   }
 
-  String _texto(dynamic valor, [String padrao = 'Não informado']) {
+  // Calcula taxa_entrega + R$ 5,00 de acréscimo.
+
+  double? get _valorReceber {
+    final taxaRaw = _campo('taxa_entrega');
+
+    if (taxaRaw == null) return null;
+
+    final taxa = double.tryParse(
+          taxaRaw.toString().replaceAll(',', '.'),
+        ) ??
+        0.0;
+
+    return taxa + 5.0;
+  }
+
+  String _texto(
+    dynamic valor, [
+    String padrao = 'Não informado',
+  ]) {
     if (valor == null || valor.toString().trim().isEmpty) {
       return padrao;
     }
@@ -176,12 +194,15 @@ class _ModalConteudoState extends State<_ModalConteudo> {
     final valores = partes
         .where(
           (parte) =>
-              parte != null && parte.toString().trim().isNotEmpty,
+              parte != null &&
+              parte.toString().trim().isNotEmpty,
         )
         .map((parte) => parte.toString().trim())
         .toList();
 
-    if (valores.isEmpty) return 'Endereço não informado';
+    if (valores.isEmpty) {
+      return 'Endereço não informado';
+    }
 
     return valores.join(', ');
   }
@@ -195,6 +216,10 @@ class _ModalConteudoState extends State<_ModalConteudo> {
     return 'R\$ ${numero.toStringAsFixed(2).replaceAll('.', ',')}';
   }
 
+  // =====================================================
+  // ITENS DO PEDIDO
+  // =====================================================
+
   List<Map<String, dynamic>> get _itens {
     final lista = _campo('itens') ??
         _campo('itens_pedido') ??
@@ -204,7 +229,9 @@ class _ModalConteudoState extends State<_ModalConteudo> {
 
     return lista
         .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
+        .map(
+          (item) => Map<String, dynamic>.from(item),
+        )
         .toList();
   }
 
@@ -235,8 +262,7 @@ class _ModalConteudoState extends State<_ModalConteudo> {
 
       if (!mounted) return;
 
-      // Fecha o modal e informa à tela principal
-      // que a entrega foi aceita.
+      // Fecha o modal e informa à tela principal.
       Navigator.of(context).pop('aceita');
     } catch (e) {
       if (!mounted) return;
@@ -298,7 +324,7 @@ class _ModalConteudoState extends State<_ModalConteudo> {
       'Comércio',
     );
 
-    final valorPedido = _campo('valor_total');
+    final valorEntrega = _valorReceber;
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -310,7 +336,9 @@ class _ModalConteudoState extends State<_ModalConteudo> {
       child: SingleChildScrollView(
         child: Container(
           width: double.infinity,
-          constraints: const BoxConstraints(maxWidth: 430),
+          constraints: const BoxConstraints(
+            maxWidth: 430,
+          ),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(26),
@@ -326,10 +354,14 @@ class _ModalConteudoState extends State<_ModalConteudo> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _construirCabecalho(valorPedido),
-
+              _construirCabecalho(valorEntrega),
               Padding(
-                padding: const EdgeInsets.fromLTRB(21, 22, 21, 20),
+                padding: const EdgeInsets.fromLTRB(
+                  21,
+                  22,
+                  21,
+                  20,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -341,30 +373,19 @@ class _ModalConteudoState extends State<_ModalConteudo> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-
                     const SizedBox(height: 17),
-
                     _construirPercurso(nomeComercio),
-
                     const SizedBox(height: 19),
-
                     _construirItens(),
-
                     const SizedBox(height: 22),
-
                     _construirAviso(),
-
                     if (erro != null) ...[
                       const SizedBox(height: 14),
                       _construirErro(),
                     ],
-
                     const SizedBox(height: 22),
-
                     _construirBotaoAceitar(),
-
                     const SizedBox(height: 11),
-
                     _construirBotaoRecusar(),
                   ],
                 ),
@@ -380,7 +401,7 @@ class _ModalConteudoState extends State<_ModalConteudo> {
   // CABEÇALHO
   // =====================================================
 
-  Widget _construirCabecalho(dynamic valorPedido) {
+  Widget _construirCabecalho(double? valorEntrega) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 23),
@@ -404,9 +425,7 @@ class _ModalConteudoState extends State<_ModalConteudo> {
                   size: 29,
                 ),
               ),
-
               const SizedBox(width: 13),
-
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -430,7 +449,6 @@ class _ModalConteudoState extends State<_ModalConteudo> {
                   ],
                 ),
               ),
-
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -452,10 +470,8 @@ class _ModalConteudoState extends State<_ModalConteudo> {
               ),
             ],
           ),
-
-          if (valorPedido != null) ...[
+          if (valorEntrega != null) ...[
             const SizedBox(height: 19),
-
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(
@@ -476,7 +492,7 @@ class _ModalConteudoState extends State<_ModalConteudo> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'VALOR DO PEDIDO',
+                          'VALOR A RECEBER',
                           style: TextStyle(
                             color: Colors.white70,
                             fontSize: 11,
@@ -486,7 +502,7 @@ class _ModalConteudoState extends State<_ModalConteudo> {
                         ),
                         SizedBox(height: 3),
                         Text(
-                          'Total informado no pedido',
+                          'Valor a receber pela entrega do pedido',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 12,
@@ -495,9 +511,9 @@ class _ModalConteudoState extends State<_ModalConteudo> {
                       ],
                     ),
                   ),
-
+                  const SizedBox(width: 8),
                   Text(
-                    _moeda(valorPedido),
+                    _moeda(valorEntrega),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 25,
@@ -545,9 +561,7 @@ class _ModalConteudoState extends State<_ModalConteudo> {
                   size: 20,
                 ),
               ),
-
               const SizedBox(width: 12),
-
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -594,7 +608,6 @@ class _ModalConteudoState extends State<_ModalConteudo> {
               ),
             ],
           ),
-
           Padding(
             padding: const EdgeInsets.only(
               left: 17,
@@ -610,7 +623,6 @@ class _ModalConteudoState extends State<_ModalConteudo> {
               ),
             ),
           ),
-
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -627,9 +639,7 @@ class _ModalConteudoState extends State<_ModalConteudo> {
                   size: 21,
                 ),
               ),
-
               const SizedBox(width: 12),
-
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -710,9 +720,7 @@ class _ModalConteudoState extends State<_ModalConteudo> {
               ),
             ],
           ),
-
           const SizedBox(height: 13),
-
           if (itens.isEmpty)
             const Text(
               'Os itens do pedido não foram informados.',
@@ -798,9 +806,7 @@ class _ModalConteudoState extends State<_ModalConteudo> {
             ),
           ),
         ),
-
         const SizedBox(width: 10),
-
         Expanded(
           child: Text(
             nome,
