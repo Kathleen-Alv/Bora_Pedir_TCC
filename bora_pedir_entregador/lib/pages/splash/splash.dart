@@ -12,6 +12,7 @@ class Login extends StatefulWidget {
 
 class _LoginState extends State<Login>
     with SingleTickerProviderStateMixin {
+
   final List<String> _frases = [
     'Faça seu tempo, ganhe +',
     'Sua rota, suas escolhas.',
@@ -46,17 +47,13 @@ class _LoginState extends State<Login>
 
     _iniciarFrases();
 
-    // Abre a tela de login após 5 segundos.
     _timerSplash = Timer(
       const Duration(seconds: 5),
       _abrirEntrar,
     );
   }
 
-  // ==========================================
   // ALTERNAR FRASES
-  // ==========================================
-
   void _iniciarFrases() {
     _timerFrases = Timer.periodic(
       const Duration(seconds: 2),
@@ -77,10 +74,7 @@ class _LoginState extends State<Login>
     );
   }
 
-  // ==========================================
-  // ABRIR TELA DE ENTRAR
-  // ==========================================
-
+  // ABRIR TELA DE LOGIN
   void _abrirEntrar() {
     if (!mounted) return;
 
@@ -99,7 +93,8 @@ class _LoginState extends State<Login>
             child: child,
           );
         },
-        transitionDuration: const Duration(milliseconds: 700),
+        transitionDuration:
+            const Duration(milliseconds: 700),
       ),
     );
   }
@@ -113,61 +108,71 @@ class _LoginState extends State<Login>
     super.dispose();
   }
 
-  // ==========================================
   // SPLASH SCREEN
-  // ==========================================
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // IMAGEM DE FUNDO
+      backgroundColor: Colors.transparent,
 
-          Image.asset(
-            'assets/inicio.png',
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) {
-              return const ColoredBox(
-                color: Color(0xFFBD1221),
-              );
-            },
-          ),
+      body: SizedBox.expand(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
 
-          // FRASES MAIS ABAIXO NA IMAGEM
-
-          Positioned(
-            left: 25,
-            right: 25,
-
-            // ALTERE ESTE VALOR PARA SUBIR OU DESCER AS FRASES.
-            bottom: 100,
-
-            child: FadeTransition(
-              opacity: _animacaoOpacidade,
-              child: Text(
-                _frases[_indiceFraseAtual],
-                key: ValueKey(_indiceFraseAtual),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 23,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                  height: 1.4,
-                  shadows: [
-                    Shadow(
-                      color: Colors.black54,
-                      blurRadius: 12,
-                      offset: Offset(1, 3),
+            // IMAGEM COMPLETA SEM CORTAR
+            Positioned.fill(
+              child: Image.asset(
+                'assets/inicio.png',
+                fit: BoxFit.contain,
+                alignment: Alignment.center,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Center(
+                    child: Text(
+                      'Bora Pedir',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ],
+                  );
+                },
+              ),
+            ),
+
+            // FRASES ANIMADAS
+            Positioned(
+              left: 20,
+              right: 20,
+              bottom: 70,
+
+              child: FadeTransition(
+                opacity: _animacaoOpacidade,
+
+                child: Text(
+                  _frases[_indiceFraseAtual],
+                  key: ValueKey(_indiceFraseAtual),
+                  textAlign: TextAlign.center,
+
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                    height: 1.4,
+                    shadows: [
+                      Shadow(
+                        color: Colors.black54,
+                        blurRadius: 12,
+                        offset: Offset(1, 3),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -15,13 +15,8 @@ import { AdminBoraPedir } from './pages/adminBoraPedir/adminBoraPedir';
 import { GestaoPedidos } from './pages/GestaoPedidos/gestaoPedidos.tsx';
 import { PrimeiroAcessoComercio } from './pages/PortalGestao/componentes_gestao/PrimeiroAcesso/primeiroAcessoComercio.tsx';
 
-import { Chat } from './pages/GestaoPedidos/componentes/chat/chat.tsx';
 
 import {  Avaliacoes } from './pages/PortalGestao/componentes_gestao/avaliacoes/avaliacoes.tsx';
-
-
-
-
 
 
 

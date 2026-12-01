@@ -15,9 +15,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:label="bora_pedir_entregador"
+        android:label="Bora Pedir Entregador"
         android:name="${applicationName}"
-        android:icon="@mipmap/launcher_icon">
+        android:icon="@mipmap/ic_launcher">
 
         <activity
             android:name=".MainActivity"
